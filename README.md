@@ -13,7 +13,7 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 - **Map:** OpenStreetMap with a bubble per prefecture showing its school count. Zoom in to see a pin for each school with a known address. Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map.
 - **Total cost calculator:** school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
 - **Compare:** up to 3 schools side by side.
-- **Inquiry form:** students can contact a school from its card. See [Inquiries](#inquiries).
+- **Inquire button:** translates the student's message into Japanese and opens the student's own email app addressed to the school, or the school's contact page when no email is known. See [Inquiries](#inquiries).
 - **6 languages:** English, 日本語, नेपाली, 中文（简体）, Tiếng Việt, မြန်မာ.
 - **Mobile-first** layout.
 
@@ -39,6 +39,7 @@ docs/                     The website (served as static files)
   index.html              The whole app, with the school list embedded
   i18n.js                 Interface text for all 6 languages
   costs.js                Cost calculator data (built by tools/build_costs.py)
+  contacts.js             School emails and contact pages for the Inquire button
   data/
     schools.csv           One row per school (also as japanese-language-schools.xlsx)
     geo.json              Map coordinates (built by tools/geocode.py)
@@ -60,7 +61,18 @@ The page picks the visitor's browser language. Add `?lang=ja` (or `ne`, `zh`, `v
 
 ## Inquiries
 
-`src/worker.js` handles `POST /api/inquiry`. It checks the consent box, a hidden anti-bot field and a limit of 5 inquiries per hour per sender. It then translates the message into Japanese and English with Workers AI, saves it in the D1 database `schoolfinder-inquiries`, and emails it through Resend with reply-to set to the student. A daily cron deletes inquiries older than 12 months, as the privacy notice says.
+**Student to school (what the site uses now).** The Inquire form calls `POST /api/prepare`. That machine-translates the message into Japanese with Workers AI and counts the click in the D1 table `inquiry_clicks` (school, time, language and route only; no name, email or message). The page then builds a Japanese email and:
+
+- opens the student's email app addressed to the school, if `docs/contacts.js` has the school's email;
+- otherwise shows the message to copy, with a link to the school's contact page or website, or a web search.
+
+To add a school's email or contact page, add a line to `docs/contacts.js`. To count leads, open D1 > `schoolfinder-inquiries` > Console and run:
+
+```sql
+SELECT school_id, COUNT(*) FROM inquiry_clicks GROUP BY school_id ORDER BY 2 DESC;
+```
+
+**Through School Finder (kept for later, not used by the page now).** `POST /api/inquiry` checks the consent box, a hidden anti-bot field and a limit of 5 inquiries per hour per sender. It translates the message into Japanese and English, saves it in the D1 table `inquiries`, and emails it through Resend with reply-to set to the student. A daily cron deletes inquiries older than 12 months, as the privacy notice says. It needs the Resend secrets below and a domain verified in Resend.
 
 ## Setup and deploy
 
@@ -73,7 +85,7 @@ The site runs on Cloudflare Workers. The worker is named `www`, so it's served a
 
 Every push to `main` deploys. Pull requests get a preview build.
 
-**Secrets** (Workers & Pages > `www` > Settings > Variables and Secrets, type **Secret**):
+**Secrets** (only needed for `/api/inquiry`; Workers & Pages > `www` > Settings > Variables and Secrets, type **Secret**):
 
 | Name | What it is |
 | --- | --- |
@@ -83,13 +95,9 @@ Every push to `main` deploys. Pull requests get a preview build.
 
 `keep_vars` is on in `wrangler.jsonc`, so these stay in place when a new version deploys.
 
-**D1 database:** `schoolfinder-inquiries` is already linked in `wrangler.jsonc`, for production and previews. To read inquiries, open D1 > `schoolfinder-inquiries` > Console and run:
+**D1 database:** `schoolfinder-inquiries` is already linked in `wrangler.jsonc`, for production and previews. It holds `inquiry_clicks` (Inquire button counts) and `inquiries` (messages sent through `/api/inquiry`).
 
-```sql
-SELECT * FROM inquiries ORDER BY id DESC;
-```
-
-**Workers AI** is bound as `AI` and uses the free daily allowance.
+**Workers AI** is bound as `AI` and translates inquiry messages, within the free daily allowance.
 
 ## Run it locally
 

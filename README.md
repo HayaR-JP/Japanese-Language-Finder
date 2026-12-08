@@ -72,7 +72,7 @@ To add a school's email or contact page, add a line to `docs/contacts.js`. To co
 SELECT school_id, COUNT(*) FROM inquiry_clicks GROUP BY school_id ORDER BY 2 DESC;
 ```
 
-**Through School Finder (kept for later, not used by the page now).** `POST /api/inquiry` checks the consent box, a hidden anti-bot field and a limit of 5 inquiries per hour per sender. It translates the message into Japanese and English, saves it in the D1 table `inquiries`, and emails it through Resend with reply-to set to the student. A daily cron deletes inquiries older than 12 months, as the privacy notice says. It needs the Resend secrets below and a domain verified in Resend.
+**Through School Finder (kept for later, switched off).** `POST /api/inquiry` answers 410 unless the variable `INQUIRY_ENABLED` is `true`. When on, it checks the consent box, a hidden anti-bot field and a limit of 5 inquiries per hour per sender. It translates the message into Japanese and English, saves it in the D1 table `inquiries`, and emails it through Resend with reply-to set to the student. A daily cron deletes inquiries older than 12 months, as the privacy notice says. It needs the Resend secrets below and a domain verified in Resend.
 
 ## Setup and deploy
 
@@ -85,7 +85,16 @@ The site runs on Cloudflare Workers. The worker is named `www`, so it's served a
 
 Every push to `main` deploys. Pull requests get a preview build.
 
-**Secrets** (only needed for `/api/inquiry`; Workers & Pages > `www` > Settings > Variables and Secrets, type **Secret**):
+**Security settings** (Workers & Pages > `www` > Settings > Variables and Secrets). See [SECURITY.md](SECURITY.md) for what each one protects and the dashboard steps.
+
+| Name | Type | What it is |
+| --- | --- | --- |
+| `IP_SALT` | Secret | Long random text mixed into IP hashes. Set it once and leave it. |
+| `TURNSTILE_SITE_KEY` | Text | Optional. Site key of a Cloudflare Turnstile widget. |
+| `TURNSTILE_SECRET` | Secret | Optional. Secret key of the same widget. The bot check turns on once both are set. |
+| `MAX_TRANSLATIONS_PER_DAY` | Text | Optional. Site-wide cap on AI translations per day (default 1500). |
+
+**Secrets for `/api/inquiry`** (only if you switch it back on with `INQUIRY_ENABLED` = `true`; type **Secret**):
 
 | Name | What it is |
 | --- | --- |

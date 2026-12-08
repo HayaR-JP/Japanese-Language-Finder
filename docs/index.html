@@ -252,6 +252,7 @@ Object.values(REG).flat().forEach((p,i)=>ORD[p]=i);
 const S=RAW.map(([id,name,courses,pref,table,ename,mx])=>({id,name,courses,pref,table,ename,mx,city:mx?mx[0]:'',en:EN[pref],reg:RG[pref]}));
 const byId=Object.fromEntries(S.map(s=>[s.id,s]));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
 const fmt=n=>n.toLocaleString('en-US');
 const yen=n=>'¥'+fmt(Math.round(n));
 const CO=window.COSTS,csch=id=>CO.schools[id];
@@ -298,14 +299,14 @@ const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
 const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
 function costFact(s){const c=csch(s.id);
  if(!c)return `<div><dt>${t('total_cost')}</dt><dd class="nc">${t('nc')}</dd></div>`;
- return `<div><dt>${t('total_cost')}</dt><dd>${costText(c)}<br><a class="sm" href="${esc(c.src)}" target="_blank" rel="noopener">${t('cost_src')}</a></dd></div>`}
+ return `<div><dt>${t('total_cost')}</dt><dd>${costText(c)}<br><a class="sm" href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('cost_src')}</a></dd></div>`}
 function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
  return `<article class="card" id="c-${s.id}">
  <div class="ci"><h3 class="nm">${esc(sName(s))}</h3>${alt?`<p class="jpn${cjk()?'':' jp'}">${esc(alt)}</p>`:''}<p class="loc">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))} · ${s.id}</p>
  ${s.courses?`<p class="crs">${t('courses',{x:esc(s.courses)})}</p>`:''}
  <div class="badges">${badges(s)}</div>
  <dl class="facts">
-  ${s.mx?`<div><dt>${t('capacity')}</dt><dd>${t('students',{n:fmt(s.mx[1])})}</dd></div><div><dt>${t('course_type')}</dt><dd>${ctype(s)}</dd></div><div><dt>${t('certified')}</dt><dd>${esc(s.mx[2])}</dd></div>${s.mx[4]?`<div><dt>${t('website')}</dt><dd><a href="${esc(s.mx[4])}" target="_blank" rel="noopener">${t('open_site')}</a></dd></div>`:''}`:''}
+  ${s.mx?`<div><dt>${t('capacity')}</dt><dd>${t('students',{n:fmt(s.mx[1])})}</dd></div><div><dt>${t('course_type')}</dt><dd>${ctype(s)}</dd></div><div><dt>${t('certified')}</dt><dd>${esc(s.mx[2])}</dd></div>${s.mx[4]?`<div><dt>${t('website')}</dt><dd><a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a></dd></div>`:''}`:''}
   ${costFact(s)}
   <div><dt>${t('starts')}</dt><dd class="nc">${t('nc')}</dd></div>
   <div><dt>${t('dorm')}</dt><dd class="nc">${t('nc')}</dd></div>
@@ -419,14 +420,19 @@ function compare(){const L=cmp.map(i=>byId[i]);
  ${row(t('r_2029'),s=>s.mx?t('ready'):t('needs_cert'))}
  ${row(t('capacity'),s=>s.mx?t('students',{n:fmt(s.mx[1])}):'—')}
  ${row(t('course_type'),s=>s.mx?ctype(s):'—')}
- ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(s.mx[4])}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
+ ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
  ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),NC,1)}${row(t('class_size'),NC,1)}${row(t('r_station'),NC,1)}
  ${row('',s=>`<button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('inquire')}</button>`)}
  </tbody></table></div>`)}
 function startOpts(){let f;try{f=new Intl.DateTimeFormat(lang,{year:'numeric',month:'long'})}catch(e){f=new Intl.DateTimeFormat('en',{year:'numeric',month:'long'})}
  return [[2027,3],[2027,6],[2027,9],[2028,0]].map(([y,m])=>`<option value="${y}-${String(m+1).padStart(2,'0')}">${esc(f.format(new Date(y,m,1)))}</option>`).join('')+`<option value="not sure">${t('not_sure')}</option>`}
 const CONTACTS=window.CONTACTS||{};
-const contactOf=s=>{const c=CONTACTS[s.id]||{};return {email:c.email||'',page:c.contact||'',site:(s.mx&&s.mx[4])||''}};
+const contactOf=s=>{const c=CONTACTS[s.id]||{};return {email:c.email||'',page:safeUrl(c.contact),site:safeUrl(s.mx&&s.mx[4])}};
+// Cloudflare Turnstile bot check on the Inquire form: shown only when the worker reports a site key.
+let tsCfg=null,tsJs=null,tsTok='';
+const tsKey=()=>tsCfg||(tsCfg=fetch('/api/config').then(r=>r.json()).then(j=>(j&&j.turnstile)||'').catch(()=>''));
+const tsScript=()=>tsJs||(tsJs=new Promise((ok,no)=>{const e=document.createElement('script');e.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';e.async=true;e.onload=ok;e.onerror=()=>{tsJs=null;no()};document.head.appendChild(e)}));
+async function mountTs(){tsTok='';const k=await tsKey();if(!k)return;try{await tsScript();const el=$('i-ts');if(el&&window.turnstile)turnstile.render(el,{sitekey:k,size:'flexible',callback:v=>{tsTok=v},'expired-callback':()=>{tsTok=''},'error-callback':()=>{tsTok=''}})}catch(e){}}
 const JA_LANG={en:'英語',ne:'ネパール語',zh:'中国語',vi:'ベトナム語',my:'ミャンマー語'};
 function inquiry(id){const s=byId[id],c=contactOf(s);
  const how=c.email?'inq_how_mail':(c.page||c.site)?'inq_how_site':'inq_how_none';
@@ -439,8 +445,9 @@ function inquiry(id){const s=byId[id],c=contactOf(s);
  <div class="row"><label for="i-s">${t('f_start')}</label><select id="i-s">${startOpts()}</select></div></div>
  <div class="row"><label for="i-m">${t('f_msg')}</label><textarea id="i-m" maxlength="3000" required>${esc(t('msg_default'))}</textarea></div>
  <details style="margin-top:10px;font-size:14px"><summary class="link" style="display:inline;cursor:pointer">${t('privacy_link')}</summary><p class="sm" style="margin:6px 0 0">${t('pv_note')}</p></details>
+ <div id="i-ts" style="margin-top:10px"></div>
  <p class="err" id="i-err" role="alert"></p>
- <button class="btn pri" type="submit" id="i-go" style="width:100%">${t(c.email?'go_mail':'go_prep')}</button></form>`)}
+ <button class="btn pri" type="submit" id="i-go" style="width:100%">${t(c.email?'go_mail':'go_prep')}</button></form>`);mountTs()}
 function jaStart(v){if(!/^\d{4}-\d{2}$/.test(v))return '未定';const [y,m]=v.split('-');return `${y}年${+m}月`}
 function buildMail(s,f,ja){
  const lines=[`${s.name} ご担当者様`,'',`School Finder（日本の日本語学校検索サイト）を見て、留学についてお問い合わせいたします。`,'',
@@ -532,7 +539,7 @@ function calcUpdate(syncInputs){if(!$('calcf'))return;
   ${tr(t('c_net_m'),yen(liveM+fees.v/m-workM),'','sum')}
  </tbody></table>
  <h3>${t('c_once')}</h3><table class="ct"><tbody>
-  ${tr(t('c_fees')+' · '+lenLab(m),yen(fees.v),`<span class="src">${fees.k==='typical'?fsrc:`<a href="${esc(c.src)}" target="_blank" rel="noopener">${fsrc}</a>`}</span>`)}
+  ${tr(t('c_fees')+' · '+lenLab(m),yen(fees.v),`<span class="src">${fees.k==='typical'?fsrc:`<a href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${fsrc}</a>`}</span>`)}
   ${tr(t('c_app'),yen(fe.app),est)}
   ${tr(t(CS.h==='dorm'?'c_movein_dorm':'c_movein_apt'),yen(movein),est)}
   ${visa?tr(t('c_visa'),yen(visa),'<span class="src">ISA</span>'):''}
@@ -585,7 +592,7 @@ document.addEventListener('submit',async e=>{if(e.target.id!=='iform')return;e.p
  if(!f.name||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.email)||!f.message){err.textContent=t('err_fields');return}
  err.textContent='';go.disabled=true;go.textContent=t('preparing');
  let ja='',failed=false;
- try{const r=await fetch('/api/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({schoolId:id,lang,message:lang==='ja'?'':f.message,route:c.email?'email':(c.page||c.site)?'site':'none'})});
+ try{const r=await fetch('/api/prepare',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({schoolId:id,lang,message:lang==='ja'?'':f.message,route:c.email?'email':(c.page||c.site)?'site':'none',ts:tsTok})});
   const j=await r.json().catch(()=>({}));if(lang!=='ja'){if(r.ok&&j.ok&&j.ja)ja=j.ja;else failed=true}}catch(x){failed=lang!=='ja'}
  const mail=buildMail(s,f,ja);
  const box=document.createElement('div');box.className='ok-box';

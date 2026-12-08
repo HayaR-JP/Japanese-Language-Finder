@@ -12,6 +12,7 @@
 //   TURNSTILE_SITE_KEY / TURNSTILE_SECRET  optional, Cloudflare Turnstile bot check on the Inquire form
 //   MAX_TRANSLATIONS_PER_DAY  optional, site-wide cap on AI translations per day (default 1500)
 //   PREPARE_LIMIT   rate limit binding in wrangler.jsonc, a fast per-IP burst limit
+//   ADMIN_TOKEN     secret, long random password for the review moderation page (/admin.html). Unset = moderation API off.
 
 const LANGS = { en: 'English', ja: 'Japanese', ne: 'Nepali', zh: 'Chinese', vi: 'Vietnamese', my: 'Burmese' };
 const MAX_PER_HOUR = 5;          // per sender, to stop spam floods
@@ -28,6 +29,14 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS inquiry_clicks_school ON inquiry_clicks(school_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS inquiry_clicks_ip ON inquiry_clicks(ip_hash, created_at)`,
   `CREATE INDEX IF NOT EXISTS inquiry_clicks_created ON inquiry_clicks(created_at)`,
+  // Student reviews. No name or email is collected. Every review starts as 'pending' and only shows once approved.
+  `CREATE TABLE IF NOT EXISTS reviews (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, school_id TEXT NOT NULL, lang TEXT, status TEXT NOT NULL DEFAULT 'pending', relation TEXT, start_year INTEGER, end_year INTEGER, jlpt TEXT, next TEXT, next_field TEXT, next_name TEXT, r_teach INTEGER, r_exam INTEGER, r_career INTEGER, r_life INTEGER, r_value INTEGER, title TEXT, body TEXT, ip_hash TEXT, moderated_at TEXT, reply TEXT, reply_at TEXT)`,
+  `CREATE INDEX IF NOT EXISTS reviews_school ON reviews(school_id, status)`,
+  `CREATE INDEX IF NOT EXISTS reviews_status ON reviews(status, created_at)`,
+  `CREATE INDEX IF NOT EXISTS reviews_ip ON reviews(ip_hash, created_at)`,
+  // Reports on a review, and schools asking to reply. Contact is optional and meant for schools.
+  `CREATE TABLE IF NOT EXISTS review_reports (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, review_id INTEGER NOT NULL, role TEXT, reason TEXT, contact TEXT, ip_hash TEXT, done INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE INDEX IF NOT EXISTS review_reports_open ON review_reports(done, created_at)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -276,6 +285,166 @@ async function handleInquiry(request, env) {
   return json({ ok: false, error: 'could not deliver' }, 502);
 }
 
+// ---- Student reviews
+const REVIEW_PER_DAY = 3;          // per IP
+const REPORT_PER_DAY = 10;         // per IP
+const RELATIONS = ['current', 'graduate', 'left'];
+const JLPT = ['N1', 'N2', 'N3', 'N4', 'N5', 'none'];
+const NEXT = ['uni', 'grad', 'voc', 'job', 'home', 'study', 'other'];
+const FIELDS = ['it', 'care', 'hospitality', 'business', 'engineering', 'design', 'food', 'education', 'other'];
+const pick = (v, list) => (list.includes(v) ? v : null);
+const stars = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1 && n <= 5 ? n : null; };
+const year = (v) => { const n = Number(v); return Number.isInteger(n) && n >= 1990 && n <= new Date().getUTCFullYear() + 1 ? n : null; };
+const PUBLIC_COLS = 'id, created_at, school_id, lang, relation, start_year, end_year, jlpt, next, next_field, next_name, r_teach, r_exam, r_career, r_life, r_value, title, body, reply, reply_at';
+
+async function handleReviewList(url, env) {
+  if (!env.DB) return json({ ok: true, reviews: [] });
+  await ensureSchema(env.DB);
+  const school = clip(url.searchParams.get('school'), 20);
+  if (!/^(MOJ|MEXT)-\d+$/.test(school)) return json({ ok: false, error: 'bad school' }, 400);
+  const { results } = await env.DB.prepare(`SELECT ${PUBLIC_COLS} FROM reviews WHERE school_id = ? AND status = 'approved' ORDER BY created_at DESC LIMIT 100`).bind(school).all();
+  return new Response(JSON.stringify({ ok: true, reviews: results }), { headers: { ...API_HEADERS, 'cache-control': 'public, max-age=30' } });
+}
+
+// Count, average rating and what reviewers did next, per school: shown on cards.
+async function handleReviewSummary(env) {
+  if (!env.DB) return json({ ok: true, schools: {} });
+  await ensureSchema(env.DB);
+  const { results } = await env.DB.prepare(
+    `SELECT school_id, COUNT(*) AS n, AVG((COALESCE(r_teach,0)+COALESCE(r_exam,0)+COALESCE(r_career,0)+COALESCE(r_life,0)+COALESCE(r_value,0)) * 1.0 /
+       NULLIF((r_teach IS NOT NULL)+(r_exam IS NOT NULL)+(r_career IS NOT NULL)+(r_life IS NOT NULL)+(r_value IS NOT NULL),0)) AS avg,
+       GROUP_CONCAT(next) AS nexts FROM reviews WHERE status = 'approved' GROUP BY school_id`).all();
+  const schools = {};
+  for (const r of results) {
+    const next = {};
+    for (const x of String(r.nexts || '').split(',').filter(Boolean)) next[x] = (next[x] || 0) + 1;
+    schools[r.school_id] = { n: r.n, avg: r.avg == null ? null : Math.round(r.avg * 10) / 10, next };
+  }
+  return new Response(JSON.stringify({ ok: true, schools }), { headers: { ...API_HEADERS, 'cache-control': 'public, max-age=60' } });
+}
+
+async function perDay(env, table, ipHash) {
+  if (!ipHash) return 0;
+  const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ip_hash = ? AND created_at > ?`).bind(ipHash, new Date(Date.now() - 864e5).toISOString()).first();
+  return row ? row.n : 0;
+}
+
+async function handleReviewSubmit(request, env) {
+  if (!sameOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  if (!env.DB) return json({ ok: false, error: 'reviews are not set up yet' }, 503);
+  const { body: b, error } = await readJson(request, 20000);
+  if (error) return error;
+  if (!b || typeof b !== 'object') return json({ ok: false, error: 'bad json' }, 400);
+  if (clip(b.hp, 200)) return json({ ok: true });   // honeypot: pretend success
+  const r = {
+    school: clip(b.schoolId, 20),
+    lang: Object.hasOwn(LANGS, b.lang) ? b.lang : 'en',
+    relation: pick(b.relation, RELATIONS),
+    start: year(b.startYear), end: year(b.endYear),
+    jlpt: pick(b.jlpt, JLPT),
+    next: pick(b.next, NEXT),
+    field: pick(b.nextField, FIELDS),
+    nextName: clip(b.nextName, 120),
+    teach: stars(b.rTeach), exam: stars(b.rExam), career: stars(b.rCareer), life: stars(b.rLife), value: stars(b.rValue),
+    title: clip(b.title, 100),
+    body: clip(b.body, 3000),
+  };
+  if (!/^(MOJ|MEXT)-\d+$/.test(r.school) || !r.relation || !r.body || r.body.length < 30 || !r.teach)
+    return json({ ok: false, error: 'missing fields' }, 400);
+  if (b.firstHand !== true || b.independent !== true || b.rules !== true) return json({ ok: false, error: 'agree required' }, 400);
+  if (r.start && r.end && r.end < r.start) return json({ ok: false, error: 'years' }, 400);
+
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const ipHash = await ipHashOf(request, env);
+  if (await burstLimited(env, ipHash || ip)) return json({ ok: false, error: 'too many' }, 429);
+  if (!(await turnstileOk(env, b.ts, ip))) return json({ ok: false, error: 'bot check failed' }, 403);
+  await ensureSchema(env.DB);
+  if ((await perDay(env, 'reviews', ipHash)) >= REVIEW_PER_DAY) return json({ ok: false, error: 'too many' }, 429);
+  await env.DB.prepare(
+    `INSERT INTO reviews (created_at, school_id, lang, status, relation, start_year, end_year, jlpt, next, next_field, next_name, r_teach, r_exam, r_career, r_life, r_value, title, body, ip_hash)
+     VALUES (?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+  ).bind(new Date().toISOString(), r.school, r.lang, r.relation, r.start, r.end, r.jlpt, r.next, r.field, r.nextName, r.teach, r.exam, r.career, r.life, r.value, r.title, r.body, ipHash).run();
+  return json({ ok: true });
+}
+
+async function handleReviewReport(request, env) {
+  if (!sameOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  if (!env.DB) return json({ ok: false, error: 'reviews are not set up yet' }, 503);
+  const { body: b, error } = await readJson(request, 8000);
+  if (error) return error;
+  if (!b || typeof b !== 'object') return json({ ok: false, error: 'bad json' }, 400);
+  const id = Number(b.reviewId);
+  const role = pick(b.role, ['student', 'school', 'other']) || 'other';
+  const reason = clip(b.reason, 2000);
+  const contact = clip(b.contact, 200);
+  if (!Number.isInteger(id) || id < 1 || !reason) return json({ ok: false, error: 'missing fields' }, 400);
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const ipHash = await ipHashOf(request, env);
+  if (await burstLimited(env, ipHash || ip)) return json({ ok: false, error: 'too many' }, 429);
+  if (!(await turnstileOk(env, b.ts, ip))) return json({ ok: false, error: 'bot check failed' }, 403);
+  await ensureSchema(env.DB);
+  if ((await perDay(env, 'review_reports', ipHash)) >= REPORT_PER_DAY) return json({ ok: false, error: 'too many' }, 429);
+  const exists = await env.DB.prepare("SELECT id FROM reviews WHERE id = ? AND status = 'approved'").bind(id).first();
+  if (!exists) return json({ ok: false, error: 'not found' }, 404);
+  await env.DB.prepare('INSERT INTO review_reports (created_at, review_id, role, reason, contact, ip_hash) VALUES (?,?,?,?,?,?)')
+    .bind(new Date().toISOString(), id, role, reason, contact, ipHash).run();
+  return json({ ok: true });
+}
+
+// ---- Moderation API for /admin.html, protected by the ADMIN_TOKEN secret.
+async function adminOk(request, env) {
+  if (!env.ADMIN_TOKEN || String(env.ADMIN_TOKEN).length < 16) return false;
+  const got = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const [a, b] = await Promise.all([sha256(got), sha256(String(env.ADMIN_TOKEN))]);
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function handleAdmin(request, env, url) {
+  if (!env.ADMIN_TOKEN) return json({ ok: false, error: 'ADMIN_TOKEN is not set' }, 503);
+  if (!(await adminOk(request, env))) {
+    await new Promise((r) => setTimeout(r, 500));
+    return json({ ok: false, error: 'wrong token' }, 401);
+  }
+  if (!env.DB) return json({ ok: false, error: 'no database' }, 503);
+  await ensureSchema(env.DB);
+  if (request.method === 'GET') {
+    const status = pick(url.searchParams.get('status'), ['pending', 'approved', 'rejected']) || 'pending';
+    const { results } = await env.DB.prepare(`SELECT ${PUBLIC_COLS}, status, moderated_at FROM reviews WHERE status = ? ORDER BY created_at DESC LIMIT 200`).bind(status).all();
+    const reports = await env.DB.prepare('SELECT id, created_at, review_id, role, reason, contact FROM review_reports WHERE done = 0 ORDER BY created_at DESC LIMIT 200').all();
+    return json({ ok: true, reviews: results, reports: reports.results });
+  }
+  if (request.method !== 'POST') return json({ ok: false, error: 'use GET or POST' }, 405);
+  if (!sameOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  const { body: b, error } = await readJson(request, 20000);
+  if (error) return error;
+  const id = Number(b && b.id);
+  if (!Number.isInteger(id) || id < 1) return json({ ok: false, error: 'bad id' }, 400);
+  const now = new Date().toISOString();
+  switch (b.action) {
+    case 'approve':
+    case 'reject':
+      await env.DB.prepare('UPDATE reviews SET status = ?, moderated_at = ? WHERE id = ?').bind(b.action === 'approve' ? 'approved' : 'rejected', now, id).run();
+      break;
+    case 'edit': // remove personal details before approving
+      await env.DB.prepare('UPDATE reviews SET title = ?, body = ?, next_name = ? WHERE id = ?').bind(clip(b.title, 100), clip(b.body, 3000), clip(b.nextName, 120), id).run();
+      break;
+    case 'reply': // the school's reply, added by the admin after the school asks
+      await env.DB.prepare('UPDATE reviews SET reply = ?, reply_at = ? WHERE id = ?').bind(clip(b.reply, 2000) || null, b.reply ? now : null, id).run();
+      break;
+    case 'delete':
+      await env.DB.batch([env.DB.prepare('DELETE FROM reviews WHERE id = ?').bind(id), env.DB.prepare('UPDATE review_reports SET done = 1 WHERE review_id = ?').bind(id)]);
+      break;
+    case 'report_done':
+      await env.DB.prepare('UPDATE review_reports SET done = 1 WHERE id = ?').bind(id).run();
+      break;
+    default:
+      return json({ ok: false, error: 'bad action' }, 400);
+  }
+  return json({ ok: true });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -294,6 +463,16 @@ export default {
       try { return await handleInquiry(request, env); }
       catch (e) { console.log('inquiry error', String(e && e.stack || e)); return json({ ok: false, error: 'server error' }, 500); }
     }
+    if (url.pathname === '/api/reviews' || url.pathname === '/api/reviews/summary' || url.pathname === '/api/reviews/report' || url.pathname === '/api/admin/reviews') {
+      try {
+        if (url.pathname === '/api/admin/reviews') return await handleAdmin(request, env, url);
+        if (url.pathname === '/api/reviews/summary') return request.method === 'GET' ? await handleReviewSummary(env) : json({ ok: false, error: 'use GET' }, 405);
+        if (url.pathname === '/api/reviews/report') return request.method === 'POST' ? await handleReviewReport(request, env) : json({ ok: false, error: 'use POST' }, 405);
+        if (request.method === 'GET') return await handleReviewList(url, env);
+        if (request.method === 'POST') return await handleReviewSubmit(request, env);
+        return json({ ok: false, error: 'use GET or POST' }, 405);
+      } catch (e) { console.log('reviews error', String(e && e.stack || e)); return json({ ok: false, error: 'server error' }, 500); }
+    }
     if (url.pathname.startsWith('/api/')) return json({ ok: false, error: 'not found' }, 404);
     return env.ASSETS.fetch(request);
   },
@@ -305,5 +484,9 @@ export default {
     const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
     await env.DB.prepare('DELETE FROM inquiries WHERE created_at < ?').bind(cutoff).run();
     await env.DB.prepare('UPDATE inquiry_clicks SET ip_hash = NULL WHERE created_at < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString()).run();
+    // IP hashes on reviews and reports are only for rate limits: drop them after 30 days.
+    const month = new Date(Date.now() - 30 * 864e5).toISOString();
+    await env.DB.prepare('UPDATE reviews SET ip_hash = NULL WHERE created_at < ?').bind(month).run();
+    await env.DB.prepare('UPDATE review_reports SET ip_hash = NULL WHERE created_at < ?').bind(month).run();
   },
 };

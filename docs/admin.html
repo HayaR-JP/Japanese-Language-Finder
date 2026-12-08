@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>School Finder · Review moderation</title>
+<style>
+body{font:15px/1.5 -apple-system,"Segoe UI",sans-serif;margin:0;background:#f3f4f8;color:#121624}
+main{max-width:880px;margin:0 auto;padding:16px}
+h1{font-size:22px;margin:8px 0 12px}
+.box{background:#fff;border:1px solid #dde0e8;border-radius:12px;padding:12px 14px;margin:10px 0}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+button,select,input,textarea{font:inherit}
+button{border:1.5px solid #c9ced8;background:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+button.pri{background:#1b2f6e;color:#fff;border-color:#1b2f6e}
+button.ok{background:#1f7a3d;color:#fff;border-color:#1f7a3d}
+button.no{background:#d4361c;color:#fff;border-color:#d4361c}
+input,textarea,select{border:1.5px solid #c9ced8;border-radius:8px;padding:6px 10px;width:100%;box-sizing:border-box}
+textarea{min-height:90px}
+.meta{color:#525a70;font-size:13px}
+.msg{color:#d4361c;min-height:1.4em}
+label{font-weight:600;font-size:13px;display:block;margin-top:8px}
+</style>
+</head>
+<body>
+<main>
+<h1>Review moderation</h1>
+<div class="box" id="login">
+  <p>Enter the admin token (the <code>ADMIN_TOKEN</code> secret set in Cloudflare). It is kept only in this browser tab.</p>
+  <div class="bar"><input id="tok" type="password" autocomplete="off" style="flex:1"><button class="pri" id="go">Open</button></div>
+  <p class="msg" id="lmsg"></p>
+</div>
+<div id="app" hidden>
+  <div class="bar"><select id="st" style="width:auto"><option value="pending">Waiting for approval</option><option value="approved">Published</option><option value="rejected">Declined</option></select><button id="reload">Reload</button><button id="out">Sign out</button></div>
+  <h2 style="font-size:17px;margin:16px 0 4px">Open reports and school replies</h2>
+  <div id="reports"></div>
+  <h2 style="font-size:17px;margin:16px 0 4px">Reviews</h2>
+  <div id="list"></div>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let TOK=sessionStorage.getItem('jsf.admin')||'';
+async function api(method,body,q=''){
+  const r=await fetch('/api/admin/reviews'+q,{method,headers:{authorization:'Bearer '+TOK,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  const j=await r.json().catch(()=>({}));if(!r.ok||!j.ok)throw new Error(j.error||('HTTP '+r.status));return j}
+async function load(){
+  let j;try{j=await api('GET',null,'?status='+$('st').value)}catch(e){$('login').hidden=false;$('app').hidden=true;$('lmsg').textContent=e.message;return}
+  $('login').hidden=true;$('app').hidden=false;
+  $('reports').innerHTML=j.reports.length?j.reports.map(p=>`<div class="box"><div class="meta">#${p.id} · ${esc(p.created_at.slice(0,16))} · on review #${p.review_id} · from: ${esc(p.role)}${p.contact?' · contact: '+esc(p.contact):''}</div>
+    <p style="white-space:pre-wrap">${esc(p.reason)}</p><button data-act="report_done" data-id="${p.id}">Mark done</button></div>`).join(''):'<p class="meta">None.</p>';
+  $('list').innerHTML=j.reviews.length?j.reviews.map(r=>`<div class="box" data-rid="${r.id}">
+    <div class="meta">#${r.id} · ${esc(r.created_at.slice(0,16))} · <b>${esc(r.school_id)}</b> · ${esc(r.lang)} · ${esc(r.relation)} ${r.start_year||''}–${r.end_year||''} · JLPT ${esc(r.jlpt||'-')} · next: ${esc(r.next||'-')} ${esc(r.next_field||'')}</div>
+    <div class="meta">Teaching ${r.r_teach||'-'} · Exam ${r.r_exam||'-'} · Career ${r.r_career||'-'} · Life ${r.r_life||'-'} · Value ${r.r_value||'-'}</div>
+    <label>Title</label><input class="e-ti" maxlength="100" value="${esc(r.title)}">
+    <label>Review</label><textarea class="e-bd" maxlength="3000">${esc(r.body)}</textarea>
+    <label>Next school name</label><input class="e-nn" maxlength="120" value="${esc(r.next_name)}">
+    <label>School's reply (shown under the review; leave empty for none)</label><textarea class="e-rp" maxlength="2000">${esc(r.reply)}</textarea>
+    <div class="bar" style="margin-top:8px"><button data-act="edit" data-id="${r.id}">Save edits</button><button data-act="reply" data-id="${r.id}">Save reply</button>
+    ${r.status!=='approved'?`<button class="ok" data-act="approve" data-id="${r.id}">Approve</button>`:''}${r.status!=='rejected'?`<button class="no" data-act="reject" data-id="${r.id}">Decline</button>`:''}<button data-act="delete" data-id="${r.id}">Delete</button></div>
+    <p class="msg"></p></div>`).join(''):'<p class="meta">None.</p>'}
+$('go').onclick=()=>{TOK=$('tok').value.trim();sessionStorage.setItem('jsf.admin',TOK);load()};
+$('tok').addEventListener('keydown',e=>{if(e.key==='Enter')$('go').click()});
+$('reload').onclick=load;$('st').onchange=load;
+$('out').onclick=()=>{TOK='';sessionStorage.removeItem('jsf.admin');location.reload()};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-act]');if(!b)return;
+  const act=b.dataset.act,id=+b.dataset.id,box=b.closest('.box'),msg=box.querySelector('.msg');
+  if(act==='delete'&&!confirm('Delete review #'+id+' for good?'))return;
+  const body={action:act,id};
+  if(act==='edit'){body.title=box.querySelector('.e-ti').value;body.body=box.querySelector('.e-bd').value;body.nextName=box.querySelector('.e-nn').value}
+  if(act==='reply')body.reply=box.querySelector('.e-rp').value;
+  b.disabled=true;
+  try{await api('POST',body);if(msg)msg.textContent='Saved.';if(['approve','reject','delete','report_done'].includes(act))load()}
+  catch(x){if(msg)msg.textContent=x.message;else alert(x.message)}
+  b.disabled=false});
+if(TOK)load();
+</script>
+</body>
+</html>

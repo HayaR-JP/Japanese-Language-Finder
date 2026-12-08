@@ -1,6 +1,6 @@
 # Japanese Language Finder
 
-A neutral search and comparison site for Japanese language schools in Japan.
+To find the best school you want from tons of options. A neutral search and comparison site for Japanese language schools in Japan.
 
 **Status:** clickable prototype. All schools in `index.html` are fictional sample data. The real school list (MOJ designated schools and MEXT certified schools) is coming next.
 

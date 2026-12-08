@@ -81,6 +81,9 @@ select.fsel{width:100%;height:44px;border:1.5px solid var(--rule);border-radius:
 .facts dt{font-size:13px;color:var(--mut)}
 .facts dd{margin:0;font-weight:600;font-size:15px}
 .facts dd.nc{font-weight:400;color:var(--mut);font-size:14px}
+.facts.res{margin-top:10px;padding-top:10px;border-top:1px dashed var(--rule)}
+.facts .wide{grid-column:1/-1}
+.rsrc{margin:6px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}.rsrc .link{padding:0}
 .sm{font-size:13px;color:var(--mut);font-weight:400}
 .sign{margin:0 16px 12px;border:1px solid #c9ced8;border-radius:6px;background:#fff;color:#151820;text-align:center;overflow:hidden;align-self:start}
 .sign .jp{font-size:24px;font-weight:700;padding-top:8px;line-height:1.1}
@@ -197,6 +200,7 @@ form textarea{min-height:110px;resize:vertical}
   <div class="bar">
     <input id="q" type="search" data-t-placeholder="q_ph" data-t-aria-label="q_aria" placeholder="Search school name or prefecture" aria-label="Search">
     <button class="btn ind" id="fbtn" type="button">Filters</button>
+    <button class="btn" id="q2029" type="button" aria-pressed="false">Certified for 2029</button>
     <select class="btn" id="sort" aria-label="Sort" data-t-aria-label="sort_aria">
       <option value="pref" data-t="sort_pref">North to south</option>
       <option value="name" data-t="sort_name">Name (A to Z)</option>
@@ -212,7 +216,7 @@ form textarea{min-height:110px;resize:vertical}
     <div class="fg"><label for="f-pref" data-t="prefecture">Prefecture</label><select class="fsel" id="f-pref"></select></div>
     <div class="fg"><div class="lab" data-t="trust">Trust</div>
       <label class="tog"><input type="checkbox" id="f-moj"> <span data-t="f_moj">Government designated (MOJ)</span></label>
-      <label class="tog"><input type="checkbox" id="f-mext"> <span data-t="f_mext">MEXT certified (ready for 2029)</span></label>
+      <label class="tog"><input type="checkbox" id="f-mext"> <span data-t="f_mext">Certified for 2029 (MEXT)</span></label>
       <button class="link" type="button" id="explain" data-t="explain_link">What do these badges mean?</button></div>
     <div class="fg"><div class="lab" data-t="more_filters">More filters</div>
       <div class="soon"><p data-t="soon">These switch on once each school's details are collected.</p>
@@ -226,6 +230,7 @@ form textarea{min-height:110px;resize:vertical}
     <div class="more" id="more"></div>
     <p class="note" data-t="sources">Sources: Ministry of Justice notice 平成二年法務省告示第百四十五号, amended 20 Oct 2026 (Tables 1 and 3), with English names from its reference list; and the MEXT portal list of certified institutions, read 8 Dec 2026. Costs, intakes, dorms, class sizes, stations and contacts are not collected yet.</p>
     <p class="note" data-t="sources_upd"></p>
+    <p class="note" data-t="sources_res"></p>
   </section>
   <section id="mapwrap" aria-label="Map" data-t-aria-label="map">
     <div class="mh2"><h2 data-t="map_h">Schools on the map</h2><span class="sm" data-t="tap_filter">Tap to filter</span></div>
@@ -240,6 +245,7 @@ form textarea{min-height:110px;resize:vertical}
 <div id="toast" role="status"></div>
 <script src="i18n.js"></script>
 <script src="costs.js"></script>
+<script src="outcomes.js"></script>
 <script src="contacts.js"></script>
 <script>
 {
@@ -256,6 +262,12 @@ const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
 const fmt=n=>n.toLocaleString('en-US');
 const yen=n=>'¥'+fmt(Math.round(n));
 const CO=window.COSTS,csch=id=>CO.schools[id];
+const OC=window.OUTCOMES||{},och=id=>OC[id];
+const pc=(a,b)=>b?Math.round(a/b*100):0;
+const dormText=c=>c&&c.dorm?t('dorm_val',{x:c.dorm[0]===c.dorm[1]?yen(c.dorm[0]):yen(c.dorm[0])+'–'+yen(c.dorm[1])}):'';
+const n1Text=o=>t('n1_val',{p:fmt(o.n1[1]),n:fmt(o.n1[0]),r:pc(o.n1[1],o.n1[0])});
+const n1p=o=>o.st?(o.n1[1]/o.st*100).toFixed(1):'';
+const gmText=o=>t('gm_val',{r:o.gm[0].toFixed(1),n:fmt(o.gm[1])});
 const rentReg=p=>p==='東京都'?'Tokyo':RG[p];
 const IC={ok:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',q:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11.5v.5M6.3 6.4a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'};
 const PAGE=40;
@@ -300,6 +312,13 @@ const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
 function costFact(s){const c=csch(s.id);
  if(!c)return `<div><dt>${t('total_cost')}</dt><dd class="nc">${t('nc')}</dd></div>`;
  return `<div><dt>${t('total_cost')}</dt><dd>${costText(c)}<br><a class="sm" href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('cost_src')}</a></dd></div>`}
+function resFacts(s){const o=och(s.id);if(!o||(!o.n1&&!o.gr&&!o.gm))return '';
+ const f=[];
+ if(o.n1)f.push(`<div><dt>${t('r_n1',{y:o.jy})}</dt><dd>${n1Text(o)}${o.n2&&o.n2[0]?`<br><span class="sm">${t('n2_line',{p:fmt(o.n2[1]),n:fmt(o.n2[0])})}</span>`:''}</dd></div>`);
+ if(o.n1&&o.st)f.push(`<div><dt>${t('r_n1p')}</dt><dd>${n1p(o)}</dd></div>`);
+ if(o.gr){const u=pc(o.up,o.gr),v=pc(o.voc,o.gr);f.push(`<div class="wide"><dt>${t('r_dest',{y:o.dy,n:fmt(o.gr)})}</dt><dd>${t('dest_val',{u})}<br><span class="sm">${t('dest_voc',{v,o:Math.max(0,100-u-v)})}</span></dd></div>`)}
+ if(o.gm)f.push(`<div><dt>${t('r_gm')}</dt><dd>${gmText(o)}<br><span class="sm">${t('gm_date',{d:esc(o.gm[2])})}</span></dd></div>`);
+ return `<dl class="facts res">${f.join('')}</dl><p class="rsrc">${o.stale?`<span class="b risk">${t('stale',{y:o.jy||o.dy||''})}</span> `:''}<a class="sm" href="${esc(safeUrl(o.src))}" target="_blank" rel="noopener">${t('res_src',{d:esc(o.upd)})}</a> · <button class="link sm" type="button" data-a="exres">${t('ex_res_t')}</button></p>`}
 function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
  return `<article class="card" id="c-${s.id}">
  <div class="ci"><h3 class="nm">${esc(sName(s))}</h3>${alt?`<p class="jpn${cjk()?'':' jp'}">${esc(alt)}</p>`:''}<p class="loc">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))} · ${s.id}</p>
@@ -309,9 +328,9 @@ function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
   ${s.mx?`<div><dt>${t('capacity')}</dt><dd>${t('students',{n:fmt(s.mx[1])})}</dd></div><div><dt>${t('course_type')}</dt><dd>${ctype(s)}</dd></div><div><dt>${t('certified')}</dt><dd>${esc(s.mx[2])}</dd></div>${s.mx[4]?`<div><dt>${t('website')}</dt><dd><a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a></dd></div>`:''}`:''}
   ${costFact(s)}
   <div><dt>${t('starts')}</dt><dd class="nc">${t('nc')}</dd></div>
-  <div><dt>${t('dorm')}</dt><dd class="nc">${t('nc')}</dd></div>
+  ${dormText(csch(s.id))?`<div><dt>${t('dorm')}</dt><dd>${dormText(csch(s.id))}</dd></div>`:`<div><dt>${t('dorm')}</dt><dd class="nc">${t('nc')}</dd></div>`}
   <div><dt>${t('class_size')}</dt><dd class="nc">${t('nc')}</dd></div>
- </dl></div>
+ </dl>${resFacts(s)}</div>
  <div class="sign"><div class="jp">${esc(s.pref)}</div><div class="ro">${esc(s.en)}</div><div class="ln" style="background:${RCOL[s.reg]}">${esc(rName(s.reg))}</div></div>
  <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">${t('map')}</button><button class="btn" type="button" data-a="calc" data-id="${s.id}">${t('cost_btn')}</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('send_inq')}</button></div>
  </article>`}
@@ -326,13 +345,14 @@ function render(keep){
  RP=S.filter(s=>textOk(s)&&regOk(s));
  R=RP.filter(s=>F.pref==='all'||s.pref===F.pref);
  R.sort(sort==='name'?(a,b)=>coll.compare((a.ename||a.name).toLowerCase(),(b.ename||b.name).toLowerCase()):(a,b)=>ORD[a.pref]-ORD[b.pref]||a.id.localeCompare(b.id));
- const act=[];if(F.mext)act.push(['mext',t('b_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
+ const act=[];if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
  $('summary').innerHTML=`<b>${t('summary',{n:fmt(R.length),total:fmt(S.length)})}</b>${R.length>shown?`<span class="sm">${t('showing',{n:shown})}</span>`:''}`;
  $('active').innerHTML=act.map(([k,l])=>`<button type="button" data-k="${k}" aria-label="${esc(t('remove',{x:l}))}">${esc(l)} ×</button>`).join('');
  $('fbtn').textContent=act.length?t('filters_n',{n:act.length}):t('filters');
  $('fdone').textContent=R.length===1?t('show_1'):t('show_n',{n:fmt(R.length)});
  $('list').innerHTML=R.length?R.slice(0,shown).map(card).join(''):`<div class="empty"><h3>${t('empty_h')}</h3><p>${t('empty_p')}</p><button class="btn pri" type="button" id="reset2">${t('clear_all')}</button></div>`;
  $('more').innerHTML=R.length>shown?`<button class="btn" type="button" id="showmore">${t('show_more',{n:Math.min(PAGE,R.length-shown)})}</button>`:'';
+ const qb=$('q2029');qb.setAttribute('aria-pressed',F.mext);qb.textContent=t('q2029',{n:fmt(S.filter(s=>s.mx).length)});
  renderTray();drawMap();renderStn();save()}
 // ---- map (Leaflet + OpenStreetMap, loaded only when the map is on screen)
 let M=null,GEO=null,mapP=null,prefLayer=null,pinLayer=null,PB={},PM={};
@@ -421,7 +441,12 @@ function compare(){const L=cmp.map(i=>byId[i]);
  ${row(t('capacity'),s=>s.mx?t('students',{n:fmt(s.mx[1])}):'—')}
  ${row(t('course_type'),s=>s.mx?ctype(s):'—')}
  ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
- ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),NC,1)}${row(t('class_size'),NC,1)}${row(t('r_station'),NC,1)}
+ ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),s=>dormText(csch(s.id))||`<span class="sm">${t('nc')}</span>`)}
+ ${L.some(s=>och(s.id))?[
+  row(t('r_n1c'),s=>{const o=och(s.id);return o&&o.n1?`${n1Text(o)}<br><span class="sm">${t('r_n1p')}: ${n1p(o)}</span>`:'—'}),
+  row(t('r_up'),s=>{const o=och(s.id);return o&&o.gr?pc(o.up,o.gr)+'%':'—'}),
+  row(t('r_voc'),s=>{const o=och(s.id);return o&&o.gr?pc(o.voc,o.gr)+'%':'—'}),
+  row(t('r_gm'),s=>{const o=och(s.id);return o&&o.gm?gmText(o):'—'})].join(''):''}${row(t('class_size'),NC,1)}${row(t('r_station'),NC,1)}
  ${row('',s=>`<button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('inquire')}</button>`)}
  </tbody></table></div>`)}
 function startOpts(){let f;try{f=new Intl.DateTimeFormat(lang,{year:'numeric',month:'long'})}catch(e){f=new Intl.DateTimeFormat('en',{year:'numeric',month:'long'})}
@@ -566,7 +591,9 @@ $('explain').onclick=()=>openM(`<div class="mh"><h2>${t('ex_h')}</h2>${closeBtn(
  <dl class="explain"><dt>${t('ex_moj_t')}</dt><dd>${t('ex_moj')}</dd>
  <dt>${t('ex_mext_t')}</dt><dd>${t('ex_mext')}</dd>
  <dt>${t('ex_2029_t')}</dt><dd>${t('ex_2029')}</dd>
- <dt>${t('ex_new_t')}</dt><dd>${t('ex_new')}</dd></dl>`);
+ <dt>${t('ex_new_t')}</dt><dd>${t('ex_new')}</dd>
+ <dt>${t('ex_res_t')}</dt><dd>${t('ex_res')}</dd></dl>`);
+$('q2029').onclick=()=>{F.mext=!F.mext;renderFilters();render()};
 document.addEventListener('click',e=>{const tg=e.target;
  if(tg.id==='reset2')return reset();
  if(tg.id==='docmp')return compare();
@@ -577,7 +604,7 @@ document.addEventListener('click',e=>{const tg=e.target;
  const rm=tg.closest('[data-rm]');if(rm){cmp=cmp.filter(i=>i!==rm.dataset.rm);return render(1)}
  if(tg.closest('[data-close]')||tg.id==='ov')return closeM();
   const sg=tg.closest('[data-cm],[data-ch]');if(sg&&$('calcf')){if(sg.dataset.cm)CS.m=+sg.dataset.cm;else{CS.h=sg.dataset.ch;CS.rent=null}return calcUpdate(1)}
- const a=tg.closest('[data-a]');if(!a)return;const id=a.dataset.id,s=byId[id]||{};
+ const a=tg.closest('[data-a]');if(!a)return;if(a.dataset.a==='exres')return $('explain').click();const id=a.dataset.id,s=byId[id]||{};
  if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast(t('cmp_full'));return}else cmp.push(id);render(1)}
   else if(a.dataset.a==='map'){F.pref=s.pref;renderFilters();render(1);setView('map');if(innerWidth>=760)$('mapwrap').scrollIntoView({behavior:'smooth',block:'nearest'});focusSchool(id)}
   else if(a.dataset.a==='calc')calcOpen(id);

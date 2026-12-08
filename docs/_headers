@@ -8,3 +8,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
   Cross-Origin-Opener-Policy: same-origin
+
+# The review moderation page: keep it out of search engines.
+/admin.html
+  X-Robots-Tag: noindex, nofollow
+  Cache-Control: no-store

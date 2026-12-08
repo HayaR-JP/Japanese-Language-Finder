@@ -12,10 +12,12 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 - **Trust badges:** MOJ designated, MEXT certified, and whether the school is ready for the March 2029 certification deadline.
 - **Map:** OpenStreetMap with a bubble per prefecture showing its school count. Zoom in to see a pin for each school with a known address. Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map.
 - **School results (37 Tokyo schools):** JLPT N1/N2 passes, N1 passes per 100 students, where graduates went (university, vocational school, other) and the Google Maps rating, each with its year and a link to the source page. Schools whose Nisshinkyo page is years old are flagged as old data. Dorm prices show on the card when known.
-- **Total cost calculator:** school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
+- **Total cost calculator:** type a school's name to pick it (the field suggests matches in the current language); school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
 - **Compare:** up to 3 schools side by side.
 - **Goal finder:** above the list, the student picks a goal (Japanese university or grad school, vocational school, or JLPT N1). The list narrows to schools that report that figure and ranks them by it (share of graduates going on, or N1 passes per 100 students), with the rank on each card. Old data and schools with under 10 graduates are left out. Tokyo only for now.
 - **My list:** a heart on each school saves it; My list shows saved schools and the last 30 schools the student looked into (opened the map, costs, contact, compare or a link). Both live only in the browser's localStorage (`jsf.fav`, `jsf.seen`), so there's no login and nothing is sent to the server. Saved schools can be shown alone in the list or sent to Compare.
+- **Reviews and what students did next:** each card has a Reviews button. Former and current students rate teaching, exam prep, career support, daily life and value, and say what they did after graduating (university, grad school, vocational school, work in Japan, home). Every review waits for approval on `/admin.html` before it shows. Rules ban paid or fake reviews, reviews by school staff, and personal attacks or names. Anyone, including the school, can report a review, and the school's reply shows under it. No names or emails are collected. See [Reviews](#reviews).
+- **Direct links on every card:** official site, contact page, Google Maps directions, Google reviews and the Nisshinkyo page, so a student can take each step from one place. Google's review text can't be copied onto the site under Google's terms, so it's a link.
 - **Inquire button:** translates the student's message into Japanese and opens the student's own email app addressed to the school, or the school's contact page when no email is known. See [Inquiries](#inquiries).
 - **6 languages:** English, 日本語, नेपाली, 中文（简体）, Tiếng Việt, မြန်မာ.
 - **Mobile-first** layout.
@@ -80,6 +82,15 @@ SELECT school_id, COUNT(*) FROM inquiry_clicks GROUP BY school_id ORDER BY 2 DES
 
 **Through School Finder (kept for later, switched off).** `POST /api/inquiry` answers 410 unless the variable `INQUIRY_ENABLED` is `true`. When on, it checks the consent box, a hidden anti-bot field and a limit of 5 inquiries per hour per sender. It translates the message into Japanese and English, saves it in the D1 table `inquiries`, and emails it through Resend with reply-to set to the student. A daily cron deletes inquiries older than 12 months, as the privacy notice says. It needs the Resend secrets below and a domain verified in Resend.
 
+## Reviews
+
+- `POST /api/reviews` saves a review as `pending`. It needs a same-origin request, 30+ characters, the three confirmation boxes, the Turnstile check when keys are set, and allows 3 reviews per day per sender.
+- `GET /api/reviews?school=ID` and `GET /api/reviews/summary` return approved reviews only.
+- `POST /api/reviews/report` lets a reader or the school report a review (optional contact for the school's reply).
+- `/admin.html` is the moderation page: approve, decline, edit, delete, write the school's reply, and close reports. It calls `/api/admin/reviews` with the `ADMIN_TOKEN` secret, and is off until that secret is set.
+
+Tables `reviews` and `review_reports` live in the same D1 database and are created on first use. The daily cron removes the IP hash from reviews and reports after 30 days.
+
 ## Setup and deploy
 
 The site runs on Cloudflare Workers. The worker is named `www`, so it's served at `www.<your-subdomain>.workers.dev`.
@@ -98,6 +109,7 @@ Every push to `main` deploys. Pull requests get a preview build.
 | `IP_SALT` | Secret | Long random text mixed into IP hashes. Set it once and leave it. |
 | `TURNSTILE_SITE_KEY` | Text | Optional. Site key of a Cloudflare Turnstile widget. |
 | `TURNSTILE_SECRET` | Secret | Optional. Secret key of the same widget. The bot check turns on once both are set. |
+| `ADMIN_TOKEN` | Secret | Password for `/admin.html` (review moderation), at least 16 characters. Without it, moderation is off and no review can be published. |
 | `MAX_TRANSLATIONS_PER_DAY` | Text | Optional. Site-wide cap on AI translations per day (default 1500). |
 
 **Secrets for `/api/inquiry`** (only if you switch it back on with `INQUIRY_ENABLED` = `true`; type **Secret**):

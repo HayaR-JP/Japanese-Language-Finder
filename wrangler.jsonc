@@ -1,8 +1,19 @@
 {
-  // Cloudflare Workers static site: serves the site in docs/.
+  // Cloudflare Worker: serves the site in docs/ and handles inquiries (src/worker.js).
   "name": "www",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./docs"
-  }
+    "directory": "./docs",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Workers AI: machine-translates inquiry messages into Japanese and English (free daily allowance).
+  "ai": { "binding": "AI" },
+  // Deletes inquiries older than 12 months, every day at 03:00 UTC.
+  "triggers": { "crons": ["0 3 * * *"] },
+  "observability": { "enabled": true }
+  // D1 database for saving inquiries. Create it in the Cloudflare dashboard (Storage & Databases > D1),
+  // then replace the comment below with this block, using the database ID it shows:
+  // ,"d1_databases": [{ "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "PASTE-ID-HERE" }]
 }

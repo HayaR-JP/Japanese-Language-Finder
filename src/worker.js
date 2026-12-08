@@ -7,6 +7,11 @@
 //   RESEND_API_KEY  secret, API key from resend.com (needed to send email)
 //   INQUIRY_TO      secret, the inbox that receives inquiries
 //   MAIL_FROM       optional, sender address once you verify a domain in Resend
+//   INQUIRY_ENABLED variable, set to "true" to switch /api/inquiry back on (off by default: the page doesn't use it)
+//   IP_SALT         secret, random text mixed into IP hashes so they can't be reversed (set it in the dashboard)
+//   TURNSTILE_SITE_KEY / TURNSTILE_SECRET  optional, Cloudflare Turnstile bot check on the Inquire form
+//   MAX_TRANSLATIONS_PER_DAY  optional, site-wide cap on AI translations per day (default 1500)
+//   PREPARE_LIMIT   rate limit binding in wrangler.jsonc, a fast per-IP burst limit
 
 const LANGS = { en: 'English', ja: 'Japanese', ne: 'Nepali', zh: 'Chinese', vi: 'Vietnamese', my: 'Burmese' };
 const MAX_PER_HOUR = 5;          // per sender, to stop spam floods
@@ -22,6 +27,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS inquiry_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, school_id TEXT NOT NULL, lang TEXT, route TEXT, ip_hash TEXT)`,
   `CREATE INDEX IF NOT EXISTS inquiry_clicks_school ON inquiry_clicks(school_id, created_at)`,
   `CREATE INDEX IF NOT EXISTS inquiry_clicks_ip ON inquiry_clicks(ip_hash, created_at)`,
+  `CREATE INDEX IF NOT EXISTS inquiry_clicks_created ON inquiry_clicks(created_at)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -30,8 +36,62 @@ async function ensureSchema(db) {
   schemaReady = true;
 }
 
-const json = (body, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const API_HEADERS = {
+  'content-type': 'application/json; charset=utf-8',
+  'cache-control': 'no-store',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+};
+const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: API_HEADERS });
+
+// Requests must come from a page on this same site. Browsers always send Origin on a POST made with fetch(),
+// so a missing or foreign Origin means a script or another website, not our page.
+function sameOrigin(request) {
+  const origin = request.headers.get('origin');
+  if (!origin) return false;
+  try { return new URL(origin).host === new URL(request.url).host; } catch { return false; }
+}
+
+// Reads a JSON body of at most maxBytes, whatever the content-length header claims.
+async function readJson(request, maxBytes) {
+  if (!(request.headers.get('content-type') || '').includes('application/json')) return { error: json({ ok: false, error: 'bad content type' }, 415) };
+  if (Number(request.headers.get('content-length') || 0) > maxBytes) return { error: json({ ok: false, error: 'too large' }, 413) };
+  const text = await request.text();
+  if (text.length > maxBytes) return { error: json({ ok: false, error: 'too large' }, 413) };
+  try { return { body: JSON.parse(text) }; } catch { return { error: json({ ok: false, error: 'bad json' }, 400) }; }
+}
+
+async function ipHashOf(request, env) {
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  if (!ip) return '';
+  if (!env.IP_SALT) console.log('IP_SALT is not set: IP hashes use a public default salt');
+  return (await sha256(`${env.IP_SALT || 'school-finder'}|${ip}`)).slice(0, 32);
+}
+
+// Fast burst limit from the rate limit binding (no database read). Missing binding = no limit here.
+async function burstLimited(env, key) {
+  if (!env.PREPARE_LIMIT || !key) return false;
+  try { const { success } = await env.PREPARE_LIMIT.limit({ key }); return !success; } catch { return false; }
+}
+
+// Cloudflare Turnstile: only enforced once TURNSTILE_SECRET is set in the dashboard.
+async function turnstileOk(env, token, ip) {
+  if (!env.TURNSTILE_SECRET) return true;
+  if (!token || typeof token !== 'string' || token.length > 2048) return false;
+  try {
+    const form = new FormData();
+    form.append('secret', env.TURNSTILE_SECRET);
+    form.append('response', token);
+    if (ip) form.append('remoteip', ip);
+    const r = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: form });
+    const out = await r.json();
+    return !!(out && out.success);
+  } catch (e) {
+    console.log('turnstile verify failed', String(e));
+    return false;
+  }
+}
 
 const clip = (v, n) => String(v ?? '').trim().slice(0, n);
 const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -112,21 +172,25 @@ async function sendEmail(env, q) {
 
 // Student-to-school inquiries: translate the message into Japanese and count the click.
 // The student then sends the email from their own mail app, so nothing personal is stored here.
-const MAX_PREPARE_PER_HOUR = 30;
+const MAX_PREPARE_PER_HOUR = 20;           // per IP, counted in D1
+const DEFAULT_TRANSLATIONS_PER_DAY = 1500; // whole site, keeps Workers AI use inside the free allowance
 async function handlePrepare(request, env) {
-  const origin = request.headers.get('origin');
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ ok: false, error: 'origin' }, 403);
-  if (Number(request.headers.get('content-length') || 0) > 20000) return json({ ok: false, error: 'too large' }, 413);
-  let b;
-  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
+  if (!sameOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  const { body: b, error } = await readJson(request, 20000);
+  if (error) return error;
+  if (!b || typeof b !== 'object') return json({ ok: false, error: 'bad json' }, 400);
   const schoolId = clip(b.schoolId, 20);
-  const lang = LANGS[b.lang] ? b.lang : 'en';
+  const lang = Object.hasOwn(LANGS, b.lang) ? b.lang : 'en';
   const route = ['email', 'site', 'none'].includes(b.route) ? b.route : 'none';
   const message = clip(b.message, 3000);
   if (!/^(MOJ|MEXT)-\d+$/.test(schoolId)) return json({ ok: false, error: 'bad school' }, 400);
 
   const ip = request.headers.get('cf-connecting-ip') || '';
-  const ipHash = ip ? (await sha256(`${env.IP_SALT || 'school-finder'}|${ip}`)).slice(0, 32) : '';
+  const ipHash = await ipHashOf(request, env);
+  if (await burstLimited(env, ipHash || ip)) return json({ ok: false, error: 'too many' }, 429);
+  if (!(await turnstileOk(env, b.ts, ip))) return json({ ok: false, error: 'bot check failed' }, 403);
+
+  let overDailyCap = false;
   if (env.DB) {
     await ensureSchema(env.DB);
     if (ipHash) {
@@ -134,21 +198,25 @@ async function handlePrepare(request, env) {
       const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM inquiry_clicks WHERE ip_hash = ? AND created_at > ?').bind(ipHash, since).first();
       if (row && row.n >= MAX_PREPARE_PER_HOUR) return json({ ok: false, error: 'too many' }, 429);
     }
+    const cap = Number(env.MAX_TRANSLATIONS_PER_DAY) || DEFAULT_TRANSLATIONS_PER_DAY;
+    const day = await env.DB.prepare('SELECT COUNT(*) AS n FROM inquiry_clicks WHERE created_at > ?').bind(new Date(Date.now() - 864e5).toISOString()).first();
+    overDailyCap = !!(day && day.n >= cap);
     await env.DB.prepare('INSERT INTO inquiry_clicks (created_at, school_id, lang, route, ip_hash) VALUES (?,?,?,?,?)')
       .bind(new Date().toISOString(), schoolId, lang, route, ipHash).run();
   }
-  const ja = lang === 'ja' || !message ? '' : await translate(env, message, lang, 'ja');
+  if (overDailyCap) console.log('daily translation cap reached, skipping translation');
+  const ja = lang === 'ja' || !message || overDailyCap ? '' : await translate(env, message, lang, 'ja');
   return json({ ok: true, ja });
 }
 
 async function handleInquiry(request, env) {
+  // Off unless switched on: the page doesn't use this endpoint now, and it stores personal data and sends email.
+  if (env.INQUIRY_ENABLED !== 'true') return json({ ok: false, error: 'not available' }, 410);
   // Only accept posts from this site.
-  const origin = request.headers.get('origin');
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ ok: false, error: 'origin' }, 403);
-  if (Number(request.headers.get('content-length') || 0) > 20000) return json({ ok: false, error: 'too large' }, 413);
-
-  let b;
-  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
+  if (!sameOrigin(request)) return json({ ok: false, error: 'origin' }, 403);
+  const { body: b, error } = await readJson(request, 20000);
+  if (error) return error;
+  if (!b || typeof b !== 'object') return json({ ok: false, error: 'bad json' }, 400);
 
   // Hidden field that people never fill in; bots often do. Pretend success.
   if (clip(b.hp, 200)) return json({ ok: true });
@@ -165,14 +233,16 @@ async function handleInquiry(request, env) {
     start: clip(b.start, 20),
     startLabel: clip(b.startLabel, 60),
     message: clip(b.message, 4000),
-    lang: LANGS[b.lang] ? b.lang : 'en',
+    lang: Object.hasOwn(LANGS, b.lang) ? b.lang : 'en',
   };
   if (!q.schoolId || !q.schoolName || !q.name || !EMAIL_RE.test(q.email) || !q.message) return json({ ok: false, error: 'missing fields' }, 400);
   if (b.consent !== true) return json({ ok: false, error: 'consent required' }, 400);
   if (!env.DB && !(env.RESEND_API_KEY && env.INQUIRY_TO)) return json({ ok: false, error: 'inquiries are not set up yet' }, 503);
 
   const ip = request.headers.get('cf-connecting-ip') || '';
-  const ipHash = ip ? (await sha256(`${env.IP_SALT || 'school-finder'}|${ip}`)).slice(0, 32) : '';
+  const ipHash = await ipHashOf(request, env);
+  if (await burstLimited(env, ipHash || ip)) return json({ ok: false, error: 'too many' }, 429);
+  if (!(await turnstileOk(env, b.ts, ip))) return json({ ok: false, error: 'bot check failed' }, 403);
   const now = new Date().toISOString();
 
   if (env.DB) {
@@ -209,6 +279,11 @@ async function handleInquiry(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // Public settings the page needs (the Turnstile site key is public by design).
+    if (url.pathname === '/api/config') {
+      if (request.method !== 'GET') return json({ ok: false, error: 'use GET' }, 405);
+      return json({ ok: true, turnstile: env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY ? String(env.TURNSTILE_SITE_KEY) : '' });
+    }
     if (url.pathname === '/api/prepare') {
       if (request.method !== 'POST') return json({ ok: false, error: 'use POST' }, 405);
       try { return await handlePrepare(request, env); }

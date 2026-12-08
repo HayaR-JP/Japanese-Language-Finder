@@ -10,6 +10,10 @@
   },
   // Workers AI: machine-translates inquiry messages into Japanese and English (free daily allowance).
   "ai": { "binding": "AI" },
+  // Per-IP burst limit for the API (free, no database read): 10 requests per minute.
+  "ratelimits": [
+    { "name": "PREPARE_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }
+  ],
   // Deletes inquiries older than 12 months, every day at 03:00 UTC.
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true },

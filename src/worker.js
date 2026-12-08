@@ -1,0 +1,192 @@
+// School Finder worker: serves the static site in docs/ and handles inquiries at POST /api/inquiry.
+//
+// Bindings and secrets (see README "Inquiries"):
+//   ASSETS          static files (docs/), set in wrangler.jsonc
+//   DB              D1 database for saving inquiries (optional but recommended)
+//   AI              Workers AI, used to translate messages into Japanese and English (optional)
+//   RESEND_API_KEY  secret, API key from resend.com (needed to send email)
+//   INQUIRY_TO      secret, the inbox that receives inquiries
+//   MAIL_FROM       optional, sender address once you verify a domain in Resend
+
+const LANGS = { en: 'English', ja: 'Japanese', ne: 'Nepali', zh: 'Chinese', vi: 'Vietnamese', my: 'Burmese' };
+const MAX_PER_HOUR = 5;          // per sender, to stop spam floods
+const KEEP_DAYS = 365;           // privacy notice promises deletion after 12 months
+const TRANSLATE_MODEL = '@cf/meta/m2m100-1.2b';
+
+const SCHEMA = [
+  `CREATE TABLE IF NOT EXISTS inquiries (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, school_id TEXT, school_name TEXT, school_name_en TEXT, prefecture TEXT, student_name TEXT, student_email TEXT, country TEXT, planned_start TEXT, lang TEXT, message TEXT, message_ja TEXT, message_en TEXT, consent INTEGER NOT NULL DEFAULT 0, ip_hash TEXT, email_status TEXT)`,
+  `CREATE INDEX IF NOT EXISTS inquiries_created ON inquiries(created_at)`,
+  `CREATE INDEX IF NOT EXISTS inquiries_school ON inquiries(school_id)`,
+  `CREATE INDEX IF NOT EXISTS inquiries_ip ON inquiries(ip_hash, created_at)`,
+];
+let schemaReady = false;
+async function ensureSchema(db) {
+  if (schemaReady) return;
+  await db.batch(SCHEMA.map((q) => db.prepare(q)));
+  schemaReady = true;
+}
+
+const json = (body, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+
+const clip = (v, n) => String(v ?? '').trim().slice(0, n);
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const EMAIL_RE = /^[^\s@<>,;"]+@[^\s@<>,;"]+\.[^\s@<>,;"]+$/;
+
+async function sha256(text) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function translate(env, text, source, target) {
+  if (!env.AI || !text || source === target) return '';
+  try {
+    const out = await Promise.race([
+      env.AI.run(TRANSLATE_MODEL, { text, source_lang: source, target_lang: target }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000)),
+    ]);
+    return clip(out && out.translated_text, 8000);
+  } catch (e) {
+    console.log('translate failed', source, target, String(e));
+    return '';
+  }
+}
+
+function buildEmail(q) {
+  const school = q.schoolNameEn ? `${q.schoolName} (${q.schoolNameEn})` : q.schoolName;
+  const rows = [
+    ['School', `${school} · ${q.schoolId}`],
+    ['Prefecture', q.prefecture],
+    ['School website', q.website || 'not known'],
+    ['Student', q.name],
+    ['Student email', q.email],
+    ['Country', q.country || 'not given'],
+    ['Planned start', q.startLabel || q.start],
+    ['Site language', LANGS[q.lang] || q.lang],
+  ];
+  const blocks = [[`Message (original, ${LANGS[q.lang] || q.lang})`, q.message]];
+  if (q.messageJa) blocks.push(['日本語訳（機械翻訳）', q.messageJa]);
+  if (q.messageEn) blocks.push(['English translation (machine)', q.messageEn]);
+
+  const text =
+    `New inquiry from School Finder\n\n` +
+    rows.map(([k, v]) => `${k}: ${v}`).join('\n') +
+    '\n\n' + blocks.map(([k, v]) => `--- ${k} ---\n${v}`).join('\n\n') +
+    `\n\nReply to this email to answer the student directly. The school has NOT been contacted yet: forward this to the school or contact them yourself.\n`;
+
+  const html =
+    `<div style="font:15px/1.5 -apple-system,Segoe UI,sans-serif;color:#121624;max-width:640px">` +
+    `<h2 style="margin:0 0 12px">New inquiry: ${esc(school)}</h2>` +
+    `<table style="border-collapse:collapse">${rows.map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#525a70;vertical-align:top">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join('')}</table>` +
+    blocks.map(([k, v]) => `<h3 style="margin:18px 0 6px;font-size:15px">${esc(k)}</h3><div style="white-space:pre-wrap;background:#f3f4f8;border-radius:8px;padding:10px 12px">${esc(v)}</div>`).join('') +
+    `<p style="color:#525a70;font-size:13px;margin-top:18px">Reply to this email to answer the student directly. The school has <b>not</b> been contacted yet: forward this to the school or contact them yourself.</p></div>`;
+
+  return { subject: `Inquiry: ${q.schoolNameEn || q.schoolName} from ${q.name}`, text, html };
+}
+
+async function sendEmail(env, q) {
+  if (!env.RESEND_API_KEY || !env.INQUIRY_TO) return 'not configured';
+  const { subject, text, html } = buildEmail(q);
+  const res = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      from: env.MAIL_FROM || 'School Finder <onboarding@resend.dev>',
+      to: String(env.INQUIRY_TO).split(',').map((s) => s.trim()).filter(Boolean),
+      reply_to: q.email,
+      subject: subject.slice(0, 200),
+      text,
+      html,
+    }),
+  });
+  if (res.ok) return 'sent';
+  const detail = (await res.text()).slice(0, 300);
+  console.log('resend failed', res.status, detail);
+  return `failed ${res.status}`;
+}
+
+async function handleInquiry(request, env) {
+  // Only accept posts from this site.
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ ok: false, error: 'origin' }, 403);
+  if (Number(request.headers.get('content-length') || 0) > 20000) return json({ ok: false, error: 'too large' }, 413);
+
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
+
+  // Hidden field that people never fill in; bots often do. Pretend success.
+  if (clip(b.hp, 200)) return json({ ok: true });
+
+  const q = {
+    schoolId: clip(b.schoolId, 20),
+    schoolName: clip(b.schoolName, 200),
+    schoolNameEn: clip(b.schoolNameEn, 200),
+    prefecture: clip(b.prefecture, 20),
+    website: /^https?:\/\//.test(String(b.website || '')) ? clip(b.website, 300) : '',
+    name: clip(b.name, 120),
+    email: clip(b.email, 200),
+    country: clip(b.country, 80),
+    start: clip(b.start, 20),
+    startLabel: clip(b.startLabel, 60),
+    message: clip(b.message, 4000),
+    lang: LANGS[b.lang] ? b.lang : 'en',
+  };
+  if (!q.schoolId || !q.schoolName || !q.name || !EMAIL_RE.test(q.email) || !q.message) return json({ ok: false, error: 'missing fields' }, 400);
+  if (b.consent !== true) return json({ ok: false, error: 'consent required' }, 400);
+  if (!env.DB && !(env.RESEND_API_KEY && env.INQUIRY_TO)) return json({ ok: false, error: 'inquiries are not set up yet' }, 503);
+
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const ipHash = ip ? (await sha256(`${env.IP_SALT || 'school-finder'}|${ip}`)).slice(0, 32) : '';
+  const now = new Date().toISOString();
+
+  if (env.DB) {
+    await ensureSchema(env.DB);
+    if (ipHash) {
+      const since = new Date(Date.now() - 3600e3).toISOString();
+      const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM inquiries WHERE ip_hash = ? AND created_at > ?').bind(ipHash, since).first();
+      if (row && row.n >= MAX_PER_HOUR) return json({ ok: false, error: 'too many' }, 429);
+    }
+  }
+
+  [q.messageJa, q.messageEn] = await Promise.all([
+    translate(env, q.message, q.lang, 'ja'),
+    translate(env, q.message, q.lang, 'en'),
+  ]);
+
+  let rowId = null;
+  if (env.DB) {
+    const r = await env.DB.prepare(
+      'INSERT INTO inquiries (created_at, school_id, school_name, school_name_en, prefecture, student_name, student_email, country, planned_start, lang, message, message_ja, message_en, consent, ip_hash, email_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,1,?,?)'
+    ).bind(now, q.schoolId, q.schoolName, q.schoolNameEn, q.prefecture, q.name, q.email, q.country, q.start, q.lang, q.message, q.messageJa, q.messageEn, ipHash, 'pending').run();
+    rowId = r.meta && r.meta.last_row_id;
+  }
+
+  let status;
+  try { status = await sendEmail(env, q); } catch (e) { status = 'failed'; console.log('email error', String(e)); }
+  if (env.DB && rowId) await env.DB.prepare('UPDATE inquiries SET email_status = ? WHERE id = ?').bind(status, rowId).run();
+
+  // Saved in the database counts as received even if the email failed: it can be read from D1.
+  if (status === 'sent' || rowId) return json({ ok: true });
+  return json({ ok: false, error: 'could not deliver' }, 502);
+}
+
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === '/api/inquiry') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'use POST' }, 405);
+      try { return await handleInquiry(request, env); }
+      catch (e) { console.log('inquiry error', String(e && e.stack || e)); return json({ ok: false, error: 'server error' }, 500); }
+    }
+    if (url.pathname.startsWith('/api/')) return json({ ok: false, error: 'not found' }, 404);
+    return env.ASSETS.fetch(request);
+  },
+
+  // Daily clean-up: delete inquiries older than 12 months.
+  async scheduled(event, env) {
+    if (!env.DB) return;
+    await ensureSchema(env.DB);
+    const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
+    await env.DB.prepare('DELETE FROM inquiries WHERE created_at < ?').bind(cutoff).run();
+  },
+};

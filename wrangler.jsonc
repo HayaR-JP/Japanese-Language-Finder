@@ -1,8 +1,28 @@
 {
-  // Cloudflare Workers static site: serves the site in docs/.
+  // Cloudflare Worker: serves the site in docs/ and handles inquiries (src/worker.js).
   "name": "www",
+  "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./docs"
+    "directory": "./docs",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  // Workers AI: machine-translates inquiry messages into Japanese and English (free daily allowance).
+  "ai": { "binding": "AI" },
+  // Deletes inquiries older than 12 months, every day at 03:00 UTC.
+  "triggers": { "crons": ["0 3 * * *"] },
+  "observability": { "enabled": true },
+  // D1 database that stores inquiries (table "inquiries" is created by the worker on first use).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "e5447849-0550-423c-b7a6-d42646e195a5" }
+  ],
+  // Bindings for preview builds of pull requests (wrangler preview). Previews skip the cron trigger.
+  // Previews use the same database, so test inquiries sent from a preview show up there too.
+  "previews": {
+    "ai": { "binding": "AI" },
+    "d1_databases": [
+      { "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "e5447849-0550-423c-b7a6-d42646e195a5" }
+    ]
   }
 }

@@ -85,7 +85,8 @@ function buildEmail(q) {
 }
 
 async function sendEmail(env, q) {
-  if (!env.RESEND_API_KEY || !env.INQUIRY_TO) return 'not configured';
+  const missing = ['RESEND_API_KEY', 'INQUIRY_TO'].filter((k) => !env[k]);
+  if (missing.length) return `not configured: missing ${missing.join(' and ')}`;
   const { subject, text, html } = buildEmail(q);
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',

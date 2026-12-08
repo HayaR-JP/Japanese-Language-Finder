@@ -13,6 +13,8 @@
   // Deletes inquiries older than 12 months, every day at 03:00 UTC.
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true },
+  // Keep variables added in the Cloudflare dashboard when a new version deploys.
+  "keep_vars": true,
   // D1 database that stores inquiries (table "inquiries" is created by the worker on first use).
   "d1_databases": [
     { "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "e5447849-0550-423c-b7a6-d42646e195a5" }

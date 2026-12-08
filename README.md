@@ -14,6 +14,7 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 - **School results (37 Tokyo schools):** JLPT N1/N2 passes, N1 passes per 100 students, where graduates went (university, vocational school, other) and the Google Maps rating, each with its year and a link to the source page. Schools whose Nisshinkyo page is years old are flagged as old data. Dorm prices show on the card when known.
 - **Total cost calculator:** school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
 - **Compare:** up to 3 schools side by side.
+- **My list:** a heart on each school saves it; My list shows saved schools and the last 30 schools the student looked into (opened the map, costs, contact, compare or a link). Both live only in the browser's localStorage (`jsf.fav`, `jsf.seen`), so there's no login and nothing is sent to the server. Saved schools can be shown alone in the list or sent to Compare.
 - **Inquire button:** translates the student's message into Japanese and opens the student's own email app addressed to the school, or the school's contact page when no email is known. See [Inquiries](#inquiries).
 - **6 languages:** English, 日本語, नेपाली, 中文（简体）, Tiếng Việt, မြန်မာ.
 - **Mobile-first** layout.

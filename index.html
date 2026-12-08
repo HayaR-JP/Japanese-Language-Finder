@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Japanese School Finder</title>
+<meta name="claude:search" content="A clickable prototype for searching and comparing Japanese language schools in Japan using fictional sample data. Filter by city, total cost, start month, course length, dorm, class size and study goal, see trust badges for visa designation and certification, view schools on a schematic rail map with typical rent, compare up to three side by side and send a mock inquiry. Styled like Japanese station name signs in indigo and vermilion, mobile first.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+/* VOICE everyday tool for students choosing where to live and study for two years; calm, exact
+   IDEA Japanese station name boards (eki signs): every school is anchored to its station, line colour and walk
+   PICTURE the live results list of school cards each carrying a station sign, plus a schematic rail map with rent
+   COLOUR white ground, indigo #1b2f6e strip and controls, vermilion accent for pins, chosen items and actions
+   TYPE Zen Kaku Gothic New for names and signs + Inter for text
+   LAYOUT laptop: filters | results | sticky map; 720px: results | map, filters as sheet; phone: title, search, list or map toggle */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1120);--ink:light-dark(#121624,#eef0f7);--mut:light-dark(#525a70,#a6adc4);--ind:light-dark(#1b2f6e,#9db1ff);--strip:light-dark(#1b2f6e,#142257);--pale:light-dark(#eef1f9,#161c33);--rule:light-dark(#d6dbe8,#2b3352);--ver:light-dark(#d4361c,#ff6d50);--ok:light-dark(#17663f,#79d9a8);--mid:light-dark(#835500,#f2c467);--card:light-dark(#ffffff,#121830)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.jp,.nm{font-family:"Zen Kaku Gothic New",Inter,sans-serif}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ver);outline-offset:2px}
+.top{background:var(--strip);color:#fff;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px max(4vw,16px)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-family:"Zen Kaku Gothic New",sans-serif;font-size:18px}
+.proto{font-size:13px;background:rgba(255,255,255,.14);padding:3px 10px;border-radius:99px;white-space:nowrap}
+.head{padding:22px max(4vw,16px) 14px;max-width:1400px;margin:auto}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 14px;text-wrap:balance}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#q{flex:1 1 260px;height:48px;border:1.5px solid var(--rule);border-radius:10px;padding:0 14px;background:var(--card);font-size:16px}
+.btn{height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--rule);background:var(--card);font-weight:600;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--ver);border-color:var(--ver);color:#fff}
+.btn.ind{background:var(--strip);border-color:var(--strip);color:#fff}
+select.btn{padding-right:8px}
+.seg{display:inline-flex;border:1.5px solid var(--rule);border-radius:10px;overflow:hidden}
+.seg button{border:0;background:var(--card);height:41px;padding:0 14px;font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--strip);color:#fff}
+.layout{display:grid;gap:22px;padding:0 max(4vw,16px) 120px;max-width:1400px;margin:auto;align-items:start}
+@media(min-width:1100px){.layout{grid-template-columns:250px minmax(0,1fr) 380px}#fbtn,.fhead .x,#fdone{display:none}}
+@media(min-width:760px) and (max-width:1099px){.layout{grid-template-columns:minmax(0,1fr) 330px}}
+@media(min-width:760px){#mapwrap{position:sticky;top:14px}.vseg{display:none}}
+@media(max-width:759px){body[data-view=list] #mapwrap{display:none}body[data-view=map] #results{display:none}}
+@media(max-width:1099px){#filters{position:fixed;left:0;right:0;bottom:0;z-index:30;max-height:86svh;overflow:auto;background:var(--bg);border-radius:18px 18px 0 0;padding:6px 18px 18px;box-shadow:0 -8px 30px rgba(0,0,0,.25);transform:translateY(105%);transition:transform .25s}body.fopen #filters{transform:none}body.fopen #fback{display:block}}
+@media(min-width:1100px){#filters{position:sticky;top:14px;max-height:calc(100svh - 28px);overflow:auto}}
+#fback{display:none;position:fixed;inset:0;background:rgba(5,8,20,.45);z-index:29}
+.fhead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--bg);padding:10px 0;z-index:1}
+.fhead h2{font-size:20px;margin:0}
+.fg{border-top:1px solid var(--rule);padding:12px 0}
+.fg>label,.fg>.lab{display:flex;justify-content:space-between;font-weight:600;font-size:15px;margin-bottom:8px}
+.fg output{font-weight:600;color:var(--ind);white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{min-height:38px;padding:0 12px;border-radius:99px;border:1.5px solid var(--rule);background:var(--card);font-size:14px;font-weight:600}
+.chip[aria-pressed=true]{background:var(--strip);border-color:var(--strip);color:#fff}
+.tog{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px}
+.tog input{width:22px;height:22px;accent-color:var(--ver)}
+input[type=range]{width:100%;accent-color:var(--ver);height:32px}
+.link{background:none;border:0;color:var(--ind);text-decoration:underline;padding:6px 0;font-size:14px}
+#summary{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+#summary b{font-size:20px;font-family:"Zen Kaku Gothic New",sans-serif}
+#active{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+#active button{border:0;background:var(--pale);border-radius:99px;padding:6px 12px;font-size:13px;font-weight:600}
+#list{display:grid;gap:14px;container-type:inline-size}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden;display:grid}
+.card.on{border-color:var(--ver);box-shadow:0 0 0 2px var(--ver)}
+.ci{padding:14px 16px 10px}
+.nm{font-size:20px;font-weight:700;line-height:1.2;margin:0}
+.loc{color:var(--mut);font-size:14px;margin:2px 0 8px}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.b{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:600;padding:3px 9px;border-radius:6px;border:1.5px solid currentColor;white-space:nowrap}
+.b svg{width:14px;height:14px}
+.b.ok{color:var(--ok)}.b.mid{color:var(--mid)}.b.risk{color:var(--ver)}.b.no{color:var(--mut)}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:8px 14px;margin:0}
+.facts dt{font-size:13px;color:var(--mut)}
+.facts dd{margin:0;font-weight:600;font-size:15px}
+.cost{font-size:22px !important;font-family:"Zen Kaku Gothic New",sans-serif;white-space:nowrap}
+.sm{font-size:13px;color:var(--mut);font-weight:400}
+.goals{display:flex;gap:4px;flex-wrap:wrap}
+.goals span{font-size:13px;background:var(--pale);padding:1px 8px;border-radius:5px}
+.sign{margin:0 16px 12px;border:1px solid #c9ced8;border-radius:6px;background:#fff;color:#151820;text-align:center;overflow:hidden;align-self:start}
+.sign .jp{font-size:24px;font-weight:700;padding-top:8px;line-height:1.1}
+.sign .ro{font-size:13px;color:#4a5060;padding-bottom:6px}
+.sign .ln{color:#fff;font-size:13px;font-weight:600;padding:3px 6px;text-shadow:0 1px 1px rgba(0,0,0,.35)}
+.sign .wk{font-size:13px;padding:6px;border-top:1px solid #e2e5ec;display:flex;justify-content:space-around;gap:6px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;padding:10px 16px 14px;flex-wrap:wrap;border-top:1px solid var(--rule)}
+.acts .btn{flex:1 1 auto}
+.btn[aria-pressed=true]{background:var(--pale);border-color:var(--ind);color:var(--ind)}
+.sent{font-size:13px;color:var(--ok);font-weight:600;align-self:center}
+@container (min-width:600px){.card{grid-template-columns:minmax(0,1fr) 210px}.sign{margin:14px 16px 12px 0}.acts{grid-column:1/-1}}
+.note{font-size:13px;color:var(--mut);margin-top:16px}
+.empty{padding:30px 20px;text-align:center;background:var(--pale);border-radius:14px}
+#mapwrap{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--rule)}
+.tabs button{flex:1 0 auto;border:0;background:none;min-height:46px;padding:0 12px;font-weight:600;font-size:14px;border-bottom:3px solid transparent;white-space:nowrap}
+.tabs button[aria-pressed=true]{border-color:var(--ver);color:var(--ver)}
+.fig{position:relative;height:360px;background:var(--pale)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--pale);stroke-width:4px;font:600 13px Inter,sans-serif;fill:var(--ink)}
+.pin{cursor:pointer}
+#stn{padding:14px 16px}
+#stn h3{margin:0;font-size:20px}
+.rrow{display:grid;grid-template-columns:7.5em minmax(0,1fr) auto;gap:8px;align-items:center;font-size:14px;margin-top:6px}
+.rbar{height:12px;border-radius:3px;background:var(--ind)}
+.rbar.v{background:var(--ver)}
+.rrow span:last-child{white-space:nowrap;font-weight:600}
+.slist{list-style:none;padding:0;margin:10px 0 0}
+.slist li{border-top:1px solid var(--rule);padding:8px 0;display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.slist button{background:none;border:0;padding:0;color:var(--ind);font-weight:600;text-align:left;text-decoration:underline}
+#tray{position:fixed;left:0;right:0;bottom:0;z-index:20;background:var(--strip);color:#fff;padding:10px max(4vw,16px) calc(10px + env(safe-area-inset-bottom,0px));display:none;align-items:center;gap:10px;flex-wrap:wrap}
+#tray.show{display:flex}
+#tray .tc{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+#tray .tc span{background:rgba(255,255,255,.15);border-radius:99px;padding:4px 6px 4px 12px;font-size:13px;display:inline-flex;align-items:center;gap:4px}
+#tray .tc button{border:0;background:none;color:#fff;width:28px;height:28px;font-size:18px;line-height:1}
+.ov{position:fixed;inset:0;z-index:40;background:rgba(5,8,20,.55);display:flex;align-items:flex-end;justify-content:center}
+.ov[hidden]{display:none}
+.modal{background:var(--bg);width:min(100%,860px);max-height:92svh;overflow:auto;border-radius:18px 18px 0 0;padding:18px max(18px,3vw) 24px}
+@media(min-width:760px){.ov{align-items:center}.modal{border-radius:18px}}
+.mh{display:flex;justify-content:space-between;align-items:start;gap:10px}
+.mh h2{margin:0;font-size:24px;line-height:1.15}
+.x{border:0;background:var(--pale);width:44px;height:44px;border-radius:50%;font-size:22px;flex:none}
+.scroll{overflow-x:auto}
+table.cmp{border-collapse:collapse;width:100%;margin-top:12px;font-size:14px}
+.cmp th,.cmp td{border-bottom:1px solid var(--rule);padding:8px;text-align:left;vertical-align:top}
+.cmp thead th{font-family:"Zen Kaku Gothic New",sans-serif;font-size:16px}
+.cmp tbody th{color:var(--mut);font-weight:600;width:8em}
+.cmp td.best{color:var(--ok);font-weight:600}
+.nw{white-space:nowrap}
+form .row{display:grid;gap:4px;margin-top:12px}
+form label{font-weight:600;font-size:14px}
+form input,form select,form textarea{border:1.5px solid var(--rule);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--card);width:100%}
+form textarea{min-height:110px;resize:vertical}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:0 12px}
+.err{color:var(--ver);font-size:14px;min-height:1.4em;margin:8px 0 0}
+.ok-box{background:var(--pale);border-radius:12px;padding:16px;margin-top:14px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}
+.explain dt{font-weight:600;margin-top:12px}.explain dd{margin:2px 0 0}
+@media(prefers-reduced-motion:reduce){#filters{transition:none}}
+@media(max-width:600px){table.cmp{font-size:13px}.cmp th,.cmp td{padding:6px 4px}.cmp tbody th{width:6.5em}}
+</style>
+</head>
+<body data-view="list">
+<header class="top">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="12" fill="#fff"/><circle cx="13" cy="13" r="7" fill="#d4361c"/></svg>School Finder</div>
+  <span class="proto">Prototype · sample data</span>
+</header>
+<div class="head">
+  <h1>Find a Japanese language school in Japan</h1>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search school, area or station" aria-label="Search">
+    <button class="btn ind" id="fbtn" type="button">Filters</button>
+    <select class="btn" id="sort" aria-label="Sort">
+      <option value="cost">Lowest total cost</option>
+      <option value="month">Lowest cost per month</option>
+      <option value="class">Smallest classes</option>
+      <option value="walk">Closest to station</option>
+    </select>
+    <div class="seg vseg" role="group" aria-label="View"><button type="button" id="vlist" aria-pressed="true">List</button><button type="button" id="vmap" aria-pressed="false">Map</button></div>
+  </div>
+</div>
+<main class="layout">
+  <aside id="filters" aria-label="Filters">
+    <div class="fhead"><h2>Filters</h2><button class="x" type="button" id="fclose" aria-label="Close filters">×</button></div>
+    <div class="fg"><div class="lab">City</div><div class="chips" id="f-city"></div></div>
+    <div class="fg"><label for="f-cost">Total cost up to <output id="o-cost"></output></label><input type="range" id="f-cost" min="300000" max="2000000" step="50000"></div>
+    <div class="fg"><div class="lab">Start month</div><div class="chips" id="f-start"></div></div>
+    <div class="fg"><div class="lab">Course length</div><div class="chips" id="f-len"></div></div>
+    <div class="fg"><label class="tog"><input type="checkbox" id="f-dorm"> Has a school dorm</label></div>
+    <div class="fg"><label for="f-cls">Class size up to <output id="o-cls"></output></label><input type="range" id="f-cls" min="8" max="20" step="1"></div>
+    <div class="fg"><div class="lab">Goal</div><div class="chips" id="f-goal"></div></div>
+    <div class="fg"><div class="lab">Trust</div>
+      <label class="tog"><input type="checkbox" id="f-moj"> Government designated (MOJ)</label>
+      <label class="tog"><input type="checkbox" id="f-mext"> MEXT certified</label>
+      <label class="tog"><input type="checkbox" id="f-track"> On track for 2029 deadline</label>
+      <button class="link" type="button" id="explain">What do these badges mean?</button></div>
+    <div class="fg bar"><button class="btn" type="button" id="freset">Reset</button><button class="btn pri" type="button" id="fdone">Show schools</button></div>
+  </aside>
+  <section id="results" aria-live="polite">
+    <div id="summary"></div>
+    <div id="active"></div>
+    <div id="list"></div>
+    <p class="note">Sample data only. All 18 schools are fictional; costs, rents and badge statuses are illustrative, not real school records. Station locations are approximate.</p>
+  </section>
+  <section id="mapwrap" aria-label="Map">
+    <div class="tabs" id="mtabs"></div>
+    <div class="fig" id="fig"><svg id="map" role="img" aria-label="Schematic rail map with school stations"></svg></div>
+    <div id="stn"></div>
+  </section>
+</main>
+<div id="fback"></div>
+<div id="tray"></div>
+<div class="ov" id="ov" hidden><div class="modal" id="modal" role="dialog" aria-modal="true"></div></div>
+<div id="toast" role="status"></div>
+<script>
+{
+const ST={
+ Takadanobaba:{jp:'高田馬場',c:'Tokyo',la:35.7126,lo:139.7038,ln:'JR Yamanote Line',col:'#5fa82e',rent:68,s:'l'},
+ Shinjuku:{jp:'新宿',c:'Tokyo',la:35.6896,lo:139.7006,ln:'JR Yamanote Line',col:'#5fa82e',rent:85,s:'l'},
+ 'Shin-Okubo':{jp:'新大久保',c:'Tokyo',la:35.7012,lo:139.7000,ln:'JR Yamanote Line',col:'#5fa82e',rent:70,s:'l'},
+ Ikebukuro:{jp:'池袋',c:'Tokyo',la:35.7295,lo:139.7109,ln:'JR Yamanote Line',col:'#5fa82e',rent:70,s:'l'},
+ Otsuka:{jp:'大塚',c:'Tokyo',la:35.7318,lo:139.7286,ln:'JR Yamanote Line',col:'#5fa82e',rent:64,s:'r'},
+ Ueno:{jp:'上野',c:'Tokyo',la:35.7141,lo:139.7774,ln:'JR Yamanote Line',col:'#5fa82e',rent:72,s:'r'},
+ Nippori:{jp:'日暮里',c:'Tokyo',la:35.7281,lo:139.7707,ln:'JR Yamanote Line',col:'#5fa82e',rent:62,s:'r'},
+ Shibuya:{jp:'渋谷',c:'Tokyo',la:35.6580,lo:139.7016,ln:'JR Yamanote Line',col:'#5fa82e',rent:92,s:'l'},
+ Akihabara:{jp:'秋葉原',c:'Tokyo',la:35.6984,lo:139.7731,ln:'JR Yamanote Line',col:'#5fa82e',rent:78,s:'l'},
+ Nakano:{jp:'中野',c:'Tokyo',la:35.7056,lo:139.6657,ln:'JR Chuo Line',col:'#e8641e',rent:66,s:'r'},
+ Ryogoku:{jp:'両国',c:'Tokyo',la:35.6962,lo:139.7930,ln:'JR Sobu Line',col:'#c9a400',rent:70,s:'r'},
+ Namba:{jp:'なんば',c:'Osaka',la:34.6664,lo:135.5004,ln:'Midosuji Line',col:'#e5171f',rent:52,s:'r'},
+ Tennoji:{jp:'天王寺',c:'Osaka',la:34.6466,lo:135.5133,ln:'Midosuji Line',col:'#e5171f',rent:48,s:'r'},
+ Kyoto:{jp:'京都',c:'Kyoto',la:34.9858,lo:135.7588,ln:'Karasuma Line',col:'#2e8b57',rent:50,s:'r'},
+ Imadegawa:{jp:'今出川',c:'Kyoto',la:35.0297,lo:135.7595,ln:'Karasuma Line',col:'#2e8b57',rent:48,s:'r'},
+ Hakata:{jp:'博多',c:'Fukuoka',la:33.5902,lo:130.4207,ln:'Kuko Line',col:'#f37021',rent:40,s:'r'},
+ Tenjin:{jp:'天神',c:'Fukuoka',la:33.5911,lo:130.3988,ln:'Kuko Line',col:'#f37021',rent:44,s:'l'}};
+const CITY={
+ Tokyo:{bench:57,src:'research plan figure',lines:[
+  {col:'#5fa82e',loop:1,p:[[35.6812,139.7671],[35.6918,139.7709],[35.6984,139.7731],[35.7141,139.7774],[35.7281,139.7707],[35.7381,139.7608],[35.7365,139.7470],[35.7334,139.7393],[35.7318,139.7286],[35.7295,139.7109],[35.7212,139.7063],[35.7126,139.7038],[35.7012,139.7000],[35.6896,139.7006],[35.6830,139.7020],[35.6702,139.7027],[35.6580,139.7016],[35.6467,139.7101],[35.6339,139.7158],[35.6262,139.7236],[35.6197,139.7283],[35.6285,139.7387],[35.6457,139.7476],[35.6556,139.7570],[35.6663,139.7583],[35.6749,139.7630]]},
+  {col:'#e8641e',p:[[35.6896,139.7006],[35.7006,139.6973],[35.7066,139.6830],[35.7056,139.6657]]},
+  {col:'#c9a400',p:[[35.6984,139.7731],[35.6973,139.7863],[35.6962,139.7930]]}]},
+ Osaka:{bench:45,src:'sample estimate',lines:[{col:'#e5171f',p:[[34.7025,135.4959],[34.6820,135.4980],[34.6750,135.5010],[34.6664,135.5004],[34.6466,135.5133]]}]},
+ Kyoto:{bench:48,src:'sample estimate',lines:[{col:'#2e8b57',p:[[35.0297,135.7595],[35.0170,135.7593],[35.0039,135.7595],[34.9858,135.7588]]}]},
+ Fukuoka:{bench:38,src:'sample estimate',lines:[{col:'#f37021',p:[[33.5911,130.3988],[33.5946,130.4066],[33.5920,130.4140],[33.5902,130.4207]]}]}};
+const ROWS=[
+ ['Kotoba Gate Institute','Takadanobaba',4,55,760,55,12,'uj',1,'cert',[4,10],0,320],
+ ['Hoshizora Language Academy','Takadanobaba',8,50,690,0,18,'ujh',1,'applied',[1,4,7,10],1,480],
+ ['Kanade Japanese School','Shinjuku',7,60,780,62,10,'jh',1,'cert',[4,7,10],1,210],
+ ['Mirai Bridge Academy','Shin-Okubo',3,45,640,48,20,'uj',1,'applied',[4,10],0,560],
+ ['Tsumugi Japanese Institute','Ikebukuro',6,50,700,50,15,'uj',1,'cert',[1,4,7,10],0,400],
+ ['Ginkgo Language House','Ueno',5,30,650,0,8,'h',0,'na',[1,4,7,10],2,90],
+ ['Asahi Hill Japanese School','Nippori',4,45,620,45,20,'uj',1,'none',[4,10],0,380],
+ ['Kawasemi Academy','Shibuya',9,70,820,0,10,'jh',1,'cert',[1,4,7,10],1,180],
+ ['Hibiki Japanese College','Akihabara',6,55,720,58,16,'uj',1,'applied',[4,7,10],0,290],
+ ['Yuzuriha Language Institute','Nakano',5,50,660,46,14,'ujh',1,'cert',[4,10],1,240],
+ ['Seseragi Japanese Academy','Ryogoku',7,45,640,42,18,'u',1,'applied',[4,10],0,350],
+ ['Ryokuin Language School','Otsuka',3,40,600,40,20,'uj',1,'none',[1,4,7,10],0,420],
+ ['Minato Lantern Academy','Namba',6,45,650,40,15,'ujh',1,'cert',[4,10],1,300],
+ ['Naniwa Hikari Japanese School','Tennoji',8,40,610,38,20,'uj',1,'applied',[1,4,7,10],0,410],
+ ['Momiji Lane Academy','Kyoto',10,50,700,45,12,'uh',1,'cert',[4,10],1,200],
+ ['Shiori Japanese Institute','Imadegawa',5,45,660,0,10,'uh',1,'applied',[4,7,10],1,150],
+ ['Hakata Tsubame Academy','Hakata',7,40,590,35,18,'uj',1,'cert',[1,4,7,10],0,330],
+ ['Genkai Wave Japanese School','Tenjin',4,40,610,38,12,'jh',1,'none',[4,10],1,160]];
+const AREA={Takadanobaba:'Shinjuku ward',Shinjuku:'Shinjuku ward','Shin-Okubo':'Shinjuku ward',Ikebukuro:'Toshima ward',Otsuka:'Toshima ward',Ueno:'Taito ward',Nippori:'Arakawa ward',Shibuya:'Shibuya ward',Akihabara:'Chiyoda ward',Nakano:'Nakano ward',Ryogoku:'Sumida ward',Namba:'Chuo ward',Tennoji:'Tennoji ward',Kyoto:'Shimogyo ward',Imadegawa:'Kamigyo ward',Hakata:'Hakata ward',Tenjin:'Chuo ward'};
+const LENS={4:[24,12],10:[18,12],7:[21],1:[15]};
+const MON={1:'January',4:'April',7:'July',10:'October'};
+const GOAL={u:'University',j:'Job',h:'Hobby'};
+const S=ROWS.map((r,i)=>{const [name,stn,walk,en,ty,dorm,cls,goals,moj,mext,ins,short,stu]=r;const st=ST[stn];const cs=[];
+ if(short<2)ins.forEach(m=>(LENS[m]||[]).forEach(l=>cs.push({m:l,st:m})));
+ if(short)ins.forEach(m=>cs.push({m:3,st:m}));
+ cs.forEach(c=>c.cost=Math.round(en+ty*c.m/12+(c.m>=12?50:10))*1000);
+ return {id:'s'+(i+1),name,stn,st,city:st.c,area:AREA[stn],walk,dorm,cls,goals:goals.split(''),moj:!!moj,mext,ins,cs,stu,rent:st.rent}});
+const byId=Object.fromEntries(S.map(s=>[s.id,s]));
+const yen=n=>'¥'+Math.round(n).toLocaleString('en-US');
+const k=n=>'¥'+n+',000';
+const bucket=m=>m<=6?'3':m===12?'12':m<24?'18':'24';
+const LENL={'3':'3 months','12':'1 year','18':'1.5 years','24':'2 years'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const IC={ok:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',
+ clk:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 4.5V8l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
+ no:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
+ warn:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2l6.5 12h-13z" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8 6.5v3.5M8 11.5v1.2" stroke="currentColor" stroke-width="1.7"/></svg>'};
+const DEF={city:'all',cost:2000000,start:'any',len:'any',dorm:false,cls:20,goals:[],moj:false,mext:false,track:false};
+let F={...DEF},cmp=[],view='list',mapCity='Tokyo',sel=null,sort='cost',q='',inq={};
+try{const sv=JSON.parse(localStorage.getItem('jsf.v1')||'null');if(sv){F={...DEF,...sv.F};cmp=(sv.cmp||[]).filter(i=>byId[i]);sort=sv.sort||'cost';mapCity=CITY[sv.mapCity]?sv.mapCity:'Tokyo'}inq=JSON.parse(localStorage.getItem('jsf.inq')||'{}')||{}}catch(e){}
+const save=()=>{try{localStorage.setItem('jsf.v1',JSON.stringify({F,cmp,sort,mapCity}))}catch(e){}};
+const $=id=>document.getElementById(id);
+const toast=t=>{const e=$('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)};
+
+function badges(s){const m=s.moj?`<span class="b ok">${IC.ok}MOJ designated</span>`:`<span class="b no">${IC.no}Not MOJ designated</span>`;
+ const x={cert:`<span class="b ok">${IC.ok}MEXT certified</span>`,applied:`<span class="b mid">${IC.clk}MEXT applied</span>`,none:`<span class="b no">${IC.no}MEXT not applied</span>`,na:`<span class="b no">MEXT not needed</span>`}[s.mext];
+ const t={cert:`<span class="b ok">${IC.ok}2029 ready</span>`,applied:`<span class="b mid">${IC.clk}2029 on track</span>`,none:`<span class="b risk">${IC.warn}2029 at risk</span>`,na:`<span class="b no">Short courses only</span>`}[s.mext];
+ return m+x+t}
+function match(s){
+ if(q){const h=(s.name+' '+s.stn+' '+s.st.jp+' '+s.city+' '+s.area).toLowerCase();if(!q.toLowerCase().split(/\s+/).every(w=>h.includes(w)))return null}
+ if(F.city!=='all'&&s.city!==F.city)return null;
+ if(F.dorm&&!s.dorm)return null;
+ if(s.cls>F.cls)return null;
+ if(!F.goals.every(g=>s.goals.includes(g)))return null;
+ if(F.moj&&!s.moj)return null;
+ if(F.mext&&s.mext!=='cert')return null;
+ if(F.track&&!(s.mext==='cert'||s.mext==='applied'))return null;
+ const cs=s.cs.filter(c=>(F.start==='any'||c.st==+F.start)&&(F.len==='any'||bucket(c.m)===F.len)&&c.cost<=F.cost);
+ if(!cs.length)return null;
+ cs.sort((a,b)=>b.m-a.m||a.cost-b.cost);return {s,c:cs[0],starts:[...new Set(cs.map(c=>c.st))]};}
+let R=[];
+const SK={cost:r=>r.c.cost,month:r=>r.c.cost/r.c.m,class:r=>r.s.cls,walk:r=>r.s.walk};
+
+function card(r){const s=r.s,c=r.c,on=cmp.includes(s.id);
+ return `<article class="card${sel===s.stn&&s.city===mapCity?' on':''}" id="c-${s.id}">
+ <div class="ci"><h3 class="nm">${esc(s.name)}</h3><p class="loc">${esc(s.area)}, ${esc(s.city)} · ${s.stu} students</p>
+ <div class="badges">${badges(s)}</div>
+ <dl class="facts">
+  <div><dt>Total cost</dt><dd class="cost">${yen(c.cost)}</dd><dd class="sm">${c.m} months from ${MON[c.st]} · ${yen(c.cost/c.m)}/mo</dd></div>
+  <div><dt>Starts</dt><dd>${s.ins.map(m=>MON[m].slice(0,3)).join(', ')}</dd><dd class="sm">${[...new Set(s.cs.map(x=>x.m))].sort((a,b)=>a-b).join(', ')} month courses</dd></div>
+  <div><dt>Dorm</dt><dd>${s.dorm?k(s.dorm)+'/mo':'No dorm'}</dd></div>
+  <div><dt>Class size</dt><dd>Up to ${s.cls}</dd></div>
+  <div><dt>Good for</dt><dd class="goals">${s.goals.map(g=>`<span>${GOAL[g]}</span>`).join('')}</dd></div>
+ </dl></div>
+ <div class="sign"><div class="jp">${s.st.jp}</div><div class="ro">${esc(s.stn)}</div><div class="ln" style="background:${s.st.col}">${esc(s.st.ln)}</div><div class="wk"><span class="nw">${s.walk} min walk</span><span class="nw">Rent ~${k(s.rent)}</span></div></div>
+ <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?'In compare':'Compare'}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">Map</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">Send inquiry</button>${inq[s.id]?'<span class="sent">Inquiry sent (demo)</span>':''}</div>
+ </article>`}
+
+function chips(id,opts,cur,multi){$(id).innerHTML=opts.map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${multi?cur.includes(v):cur===v}">${l}</button>`).join('')}
+function renderFilters(){
+ chips('f-city',[['all','All'],...Object.keys(CITY).map(c=>[c,c])],F.city);
+ chips('f-start',[['any','Any'],...Object.entries(MON)],String(F.start));
+ chips('f-len',[['any','Any'],...Object.entries(LENL)],F.len);
+ chips('f-goal',Object.entries(GOAL),F.goals,1);
+ $('f-cost').value=F.cost;$('o-cost').textContent=F.cost>=2000000?'any':yen(F.cost);
+ $('f-cls').value=F.cls;$('o-cls').textContent=F.cls+' students';
+ ['dorm','moj','mext','track'].forEach(x=>$('f-'+x).checked=F[x]);
+ $('sort').value=sort;}
+function activeList(){const a=[];
+ if(F.city!=='all')a.push(['city',F.city]);if(F.cost<2000000)a.push(['cost','Up to '+yen(F.cost)]);
+ if(F.start!=='any')a.push(['start','Starts '+MON[F.start]]);if(F.len!=='any')a.push(['len',LENL[F.len]]);
+ if(F.dorm)a.push(['dorm','Dorm']);if(F.cls<20)a.push(['cls','Class ≤ '+F.cls]);
+ F.goals.forEach(g=>a.push(['goal:'+g,GOAL[g]]));
+ if(F.moj)a.push(['moj','MOJ designated']);if(F.mext)a.push(['mext','MEXT certified']);if(F.track)a.push(['track','2029 on track']);return a}
+
+function render(){
+ R=S.map(match).filter(Boolean);R.sort((a,b)=>SK[sort](a)-SK[sort](b)||a.c.cost-b.c.cost);
+ const act=activeList();
+ $('summary').innerHTML=`<b>${R.length} of ${S.length} schools</b><span class="sm">Showing the longest course that fits your filters</span>`;
+ $('active').innerHTML=act.map(([k2,l])=>`<button type="button" data-k="${k2}" aria-label="Remove ${esc(l)}">${esc(l)} ×</button>`).join('');
+ $('fbtn').textContent=act.length?`Filters (${act.length})`:'Filters';
+ $('fdone').textContent=`Show ${R.length} school${R.length===1?'':'s'}`;
+ $('list').innerHTML=R.length?R.map(card).join(''):`<div class="empty"><h3>No schools match</h3><p>Try a higher budget, another start month, or fewer trust filters.</p><button class="btn pri" type="button" id="reset2">Reset filters</button></div>`;
+ renderTray();drawMap();renderStn();save();}
+
+function proj(city,W,H){const pts=[];CITY[city].lines.forEach(l=>l.p.forEach(p=>pts.push(p)));Object.values(ST).filter(s=>s.c===city).forEach(s=>pts.push([s.la,s.lo]));
+ const cl=Math.cos(pts[0][0]*Math.PI/180);const xs=pts.map(p=>p[1]*cl),ys=pts.map(p=>p[0]);
+ const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+ const px=W<420?66:84,py=30;const sc=Math.min((W-2*px)/Math.max(x1-x0,1e-4),(H-2*py)/Math.max(y1-y0,1e-4));
+ const ox=(W-(x1-x0)*sc)/2,oy=(H-(y1-y0)*sc)/2;
+ return (la,lo)=>[ox+(lo*cl-x0)*sc,oy+(y1-la)*sc];}
+function drawMap(){const svg=$('map'),W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+ const cnt={};Object.keys(CITY).forEach(c=>cnt[c]=R.filter(r=>r.s.city===c).length);
+ $('mtabs').innerHTML=Object.keys(CITY).map(c=>`<button type="button" data-c="${c}" aria-pressed="${c===mapCity}">${c} (${cnt[c]})</button>`).join('');
+ const P=proj(mapCity,W,H);let o='';
+ CITY[mapCity].lines.forEach(l=>{const pts=l.p.map(p=>P(p[0],p[1]).map(v=>v.toFixed(1)).join(','));o+=`<${l.loop?'polygon':'polyline'} points="${pts.join(' ')}" fill="none" stroke="${l.col}" stroke-width="6" stroke-linejoin="round" stroke-linecap="round" opacity=".55"/>`});
+ Object.entries(ST).filter(([,s])=>s.c===mapCity).forEach(([n,s])=>{const [x,y]=P(s.la,s.lo);const m=R.filter(r=>r.s.stn===n).length;const isSel=sel===n;
+  const lx=s.s==='l'?x-15:x+15,an=s.s==='l'?'end':'start';
+  o+=`<g class="pin" data-st="${n}" tabindex="0" role="button" aria-label="${n}, ${m} matching schools">${isSel?`<circle cx="${x}" cy="${y}" r="17" fill="none" stroke="var(--ver)" stroke-width="2.5"/>`:''}<circle cx="${x}" cy="${y}" r="${m?12:7}" fill="${m?'var(--ver)':'var(--mut)'}" stroke="var(--card)" stroke-width="2.5"/>${m?`<text x="${x}" y="${y+4.5}" text-anchor="middle" style="fill:#fff;stroke:none">${m}</text>`:''}<text x="${lx}" y="${y+4.5}" text-anchor="${an}">${n}</text><circle cx="${x}" cy="${y}" r="22" fill="transparent"/></g>`});
+ svg.innerHTML=o;}
+function renderStn(){const c=CITY[mapCity],e=$('stn');const mx=Math.max(c.bench,...Object.values(ST).filter(s=>s.c===mapCity).map(s=>s.rent));
+ if(sel&&ST[sel]&&ST[sel].c===mapCity){const s=ST[sel];const here=S.filter(x=>x.stn===sel);
+  e.innerHTML=`<h3><span class="jp">${s.jp}</span> ${esc(sel)}</h3><div class="sm">${esc(s.ln)} · ${esc(AREA[sel])}, ${mapCity}</div>
+  <div class="rrow"><span>Studio near station</span><div class="rbar v" style="width:${s.rent/mx*100}%"></div><span>${k(s.rent)}/mo</span></div>
+  <div class="rrow"><span>${mapCity} average</span><div class="rbar" style="width:${c.bench/mx*100}%"></div><span>${k(c.bench)}/mo</span></div>
+  <ul class="slist">${here.map(x=>{const r=R.find(z=>z.s===x);return `<li><button type="button" data-go="${x.id}">${esc(x.name)}</button><span class="nw">${x.walk} min${r?'':' · not in results'}</span></li>`}).join('')}</ul>`}
+ else{e.innerHTML=`<h3>${mapCity}</h3><div class="sm">Tap a station to see typical rent and its schools.</div>
+  <div class="rrow"><span>${mapCity} average</span><div class="rbar" style="width:${c.bench/mx*100}%"></div><span>${k(c.bench)}/mo</span></div><div class="sm" style="margin-top:6px">Average rent: ${c.src}. Station rents are sample estimates for a studio.</div>`}}
+
+function renderTray(){const t=$('tray');t.classList.toggle('show',cmp.length>0);
+ t.innerHTML=`<div class="tc">${cmp.map(i=>`<span>${esc(byId[i].name)}<button type="button" data-rm="${i}" aria-label="Remove ${esc(byId[i].name)}">×</button></span>`).join('')}</div><button class="btn pri" type="button" id="docmp">Compare ${cmp.length} of 3</button>`;}
+
+function openM(html){$('modal').innerHTML=html;$('ov').hidden=false;document.body.style.overflow='hidden';const f=$('modal').querySelector('input,button');f&&f.focus()}
+function closeM(){$('ov').hidden=true;document.body.style.overflow=''}
+const costFor=(s,m)=>{const c=s.cs.filter(x=>x.m===m).sort((a,b)=>a.cost-b.cost)[0];return c?c.cost:null};
+function compare(){const L=cmp.map(i=>byId[i]);
+ const num=(f,lab,fmt,low=1)=>{const v=L.map(f);const ok=v.filter(x=>x!=null);const best=ok.length>1?(low?Math.min(...ok):Math.max(...ok)):null;return `<tr><th scope="row">${lab}</th>${v.map(x=>`<td class="${x!=null&&x===best?'best':''} nw">${x==null?'—':fmt(x)}</td>`).join('')}</tr>`};
+ const row=(lab,f)=>`<tr><th scope="row">${lab}</th>${L.map(s=>`<td>${f(s)}</td>`).join('')}</tr>`;
+ openM(`<div class="mh"><h2>Compare ${L.length} schools</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+ <p class="sm">Green marks the best value in each row. Sample data.</p>
+ <div class="scroll"><table class="cmp"><thead><tr><th></th>${L.map(s=>`<th scope="col">${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
+ ${row('City',s=>esc(s.area+', '+s.city))}
+ ${row('Station',s=>`${s.st.jp} ${esc(s.stn)}<br><span class="sm">${s.walk} min walk</span>`)}
+ ${num(s=>costFor(s,24),'2 years total',yen)}
+ ${num(s=>costFor(s,12),'1 year total',yen)}
+ ${num(s=>costFor(s,3),'3 months total',yen)}
+ ${num(s=>s.rent*1000,'Typical rent',x=>yen(x)+'/mo')}
+ ${num(s=>s.dorm?s.dorm*1000:null,'Dorm',x=>yen(x)+'/mo')}
+ ${num(s=>s.cls,'Class size',x=>'Up to '+x)}
+ ${row('Starts',s=>s.ins.map(m=>MON[m].slice(0,3)).join(', '))}
+ ${row('Good for',s=>s.goals.map(g=>GOAL[g]).join(', '))}
+ ${row('Trust',s=>`<div class="badges">${badges(s)}</div>`)}
+ ${row('Students',s=>s.stu)}
+ ${row('',s=>`<button class="btn pri" type="button" data-a="inq" data-id="${s.id}">Inquire</button>`)}
+ </tbody></table></div>`)}
+function inquiry(id){const s=byId[id];
+ openM(`<div class="mh"><h2>Message ${esc(s.name)}</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+ <p class="sm">The school's admissions team replies by email, usually in English.</p>
+ <form id="iform" novalidate data-id="${id}">
+ <div class="two"><div class="row"><label for="i-n">Your name</label><input id="i-n" autocomplete="name" required></div>
+ <div class="row"><label for="i-e">Email</label><input id="i-e" type="email" autocomplete="email" required></div>
+ <div class="row"><label for="i-c">Country of residence</label><input id="i-c" autocomplete="country-name"></div>
+ <div class="row"><label for="i-s">Planned start</label><select id="i-s">${s.ins.map(m=>`<option>${MON[m]} 2027</option>`).join('')}<option>Not sure yet</option></select></div></div>
+ <div class="row"><label for="i-m">Message</label><textarea id="i-m" required>Hello, I'm interested in your course. Could you tell me about available places, the visa application timeline${s.dorm?', and dorm availability':''}? Thank you.</textarea></div>
+ <p class="err" id="i-err"></p>
+ <button class="btn pri" type="submit" style="width:100%">Send inquiry</button></form>`)}
+
+$('q').addEventListener('input',e=>{q=e.target.value.trim();render()});
+$('sort').addEventListener('change',e=>{sort=e.target.value;render()});
+const setView=v=>{view=v;document.body.dataset.view=v;$('vlist').setAttribute('aria-pressed',v==='list');$('vmap').setAttribute('aria-pressed',v==='map');if(v==='map')requestAnimationFrame(drawMap)};
+$('vlist').onclick=()=>setView('list');$('vmap').onclick=()=>setView('map');
+const fOpen=o=>document.body.classList.toggle('fopen',o);
+$('fbtn').onclick=()=>fOpen(true);$('fclose').onclick=$('fdone').onclick=$('fback').onclick=()=>fOpen(false);
+$('filters').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const g=b.parentNode.id,v=b.dataset.v;
+ if(g==='f-city'){F.city=v;if(v!=='all'){mapCity=v;sel=null}}else if(g==='f-start')F.start=v;else if(g==='f-len')F.len=v;
+ else if(g==='f-goal')F.goals=F.goals.includes(v)?F.goals.filter(x=>x!==v):[...F.goals,v];renderFilters();render()});
+$('f-cost').oninput=e=>{F.cost=+e.target.value;renderFilters();render()};
+$('f-cls').oninput=e=>{F.cls=+e.target.value;renderFilters();render()};
+['dorm','moj','mext','track'].forEach(x=>$('f-'+x).onchange=e=>{F[x]=e.target.checked;render()});
+const reset=()=>{F={...DEF};renderFilters();render()};
+$('freset').onclick=reset;
+$('active').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const kk=b.dataset.k;
+ if(kk.startsWith('goal:'))F.goals=F.goals.filter(g=>g!==kk.slice(5));else F[kk]=DEF[kk];renderFilters();render()});
+$('explain').onclick=()=>openM(`<div class="mh"><h2>What the trust badges mean</h2><button class="x" type="button" data-close aria-label="Close">×</button></div>
+ <dl class="explain"><dt>MOJ designated</dt><dd>The school is on the Ministry of Justice list of schools that can sponsor a student visa. Without it you can only study on a short-term visa.</dd>
+ <dt>MEXT certified</dt><dd>The newer national certification (認定日本語教育機関) run by the education ministry since April 2024, covering teachers, curriculum and student support.</dd>
+ <dt>2029 deadline</dt><dd>Schools need MEXT certification by the end of March 2029 to keep accepting new student-visa students. "Ready" means already certified, "on track" means an application is in review, "at risk" means no application yet.</dd></dl>
+ <p class="sm">In this prototype every status is sample data. The live site would check each school against the official lists.</p>`);
+document.addEventListener('click',e=>{const t=e.target;
+ if(t.id==='reset2')return reset();
+ if(t.id==='docmp')return compare();
+ const rm=t.closest('[data-rm]');if(rm){cmp=cmp.filter(i=>i!==rm.dataset.rm);return render()}
+ if(t.closest('[data-close]')||t.id==='ov')return closeM();
+ const go=t.closest('[data-go]');if(go){const el=$('c-'+go.dataset.go);setView('list');if(el){el.scrollIntoView({behavior:'smooth',block:'center'})}else toast('That school is hidden by your filters');return}
+ const tb=t.closest('#mtabs button');if(tb){mapCity=tb.dataset.c;sel=null;drawMap();renderStn();save();return}
+ const pin=t.closest('.pin');if(pin){sel=sel===pin.dataset.st?null:pin.dataset.st;render();return}
+ const a=t.closest('[data-a]');if(!a)return;const id=a.dataset.id,s=byId[id];
+ if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast('Compare holds 3 schools. Remove one first.');return}else cmp.push(id);render()}
+ else if(a.dataset.a==='map'){mapCity=s.city;sel=s.stn;render();setView('map');if(innerWidth>=760)$('mapwrap').scrollIntoView({behavior:'smooth',block:'nearest'})}
+ else if(a.dataset.a==='inq')inquiry(id)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeM();else fOpen(false)}
+ const p=e.target.closest&&e.target.closest('.pin');if(p&&(e.key==='Enter'||e.key===' ')){e.preventDefault();p.dispatchEvent(new MouseEvent('click',{bubbles:true}))}});
+document.addEventListener('submit',e=>{if(e.target.id!=='iform')return;e.preventDefault();const f=e.target,id=f.dataset.id,s=byId[id];
+ const n=$('i-n').value.trim(),em=$('i-e').value.trim(),m=$('i-m').value.trim();
+ if(!n||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)||!m){$('i-err').textContent='Please add your name, a valid email and a message.';return}
+ inq[id]={at:new Date().toLocaleString(),start:$('i-s').value};try{localStorage.setItem('jsf.inq',JSON.stringify(inq))}catch(err){}
+ const box=document.createElement('div');box.className='ok-box';box.innerHTML='<h3 style="margin:0 0 6px">Inquiry ready</h3><p style="margin:0"></p><p class="sm" style="margin:8px 0 0">Prototype: nothing was actually sent. On the live site this goes to the school\'s admissions inbox and a copy to your email.</p>';
+ box.querySelector('p').textContent=`${s.name} would receive your message from ${n} (${em}) about starting ${$('i-s').value}.`;
+ f.replaceWith(box);render()});
+const roMap=new ResizeObserver(()=>drawMap());roMap.observe($('fig'));
+renderFilters();render();
+}
+</script>
+</body>
+</html>

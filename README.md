@@ -11,7 +11,7 @@ To find the best school you want from tons of options. A neutral search and comp
 - Interactive map (Leaflet + OpenStreetMap): every prefecture shows its full name and school count; zoom in to see a pin for each school with a known address (169 at street-block level, 5 at city level). Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map
 - Total cost calculator: school fees (real figures for 37 Tokyo schools, typical price otherwise), rent by region, living costs, visa extension and part-time income, as a course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from
 - Side-by-side comparison of up to 3 schools
-- Inquiry form for each school: saved in a database and emailed to the site owner, with the message machine-translated into Japanese and English
+- Inquire button for each school: translates the student's message into Japanese and opens the student's own email app addressed to the school (or the school's contact page when no email is known)
 - Language menu: English, 日本語, नेपाली, 中文（简体）, Tiếng Việt, မြန်မာ
 - Mobile-first layout
 
@@ -32,6 +32,15 @@ All interface text lives in `docs/i18n.js`, one block per language. School names
 To review translations side by side, run `python3 tools/build_review.py review.xlsx` (needs `pip install openpyxl`). It writes a spreadsheet with English next to each language and a column to mark OK or Fix.
 
 ## Inquiries
+
+**Student to school (current).** The Inquire form calls `POST /api/prepare`, which machine-translates the message into Japanese (Workers AI) and counts the click in D1 table `inquiry_clicks` (school, time, language, route; no name, email or message). The page then builds a Japanese email and:
+
+- opens the student's email app addressed to the school, if `docs/contacts.js` has the school's email;
+- otherwise shows the message to copy, with a link to the school's contact page or website, or a web search.
+
+To add a school's email or contact page, add a line to `docs/contacts.js`. To count leads: D1 > Console, `SELECT school_id, COUNT(*) FROM inquiry_clicks GROUP BY school_id ORDER BY 2 DESC;`
+
+**Through School Finder (not used by the page now).** `POST /api/inquiry` below is kept for when a domain is verified in Resend.
 
 `src/worker.js` handles `POST /api/inquiry`. For each inquiry it:
 

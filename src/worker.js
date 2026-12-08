@@ -18,6 +18,10 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS inquiries_created ON inquiries(created_at)`,
   `CREATE INDEX IF NOT EXISTS inquiries_school ON inquiries(school_id)`,
   `CREATE INDEX IF NOT EXISTS inquiries_ip ON inquiries(ip_hash, created_at)`,
+  // One row per inquiry a student prepares. No name, email or message is kept: only which school, when and how.
+  `CREATE TABLE IF NOT EXISTS inquiry_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL, school_id TEXT NOT NULL, lang TEXT, route TEXT, ip_hash TEXT)`,
+  `CREATE INDEX IF NOT EXISTS inquiry_clicks_school ON inquiry_clicks(school_id, created_at)`,
+  `CREATE INDEX IF NOT EXISTS inquiry_clicks_ip ON inquiry_clicks(ip_hash, created_at)`,
 ];
 let schemaReady = false;
 async function ensureSchema(db) {
@@ -106,6 +110,37 @@ async function sendEmail(env, q) {
   return `failed ${res.status}`;
 }
 
+// Student-to-school inquiries: translate the message into Japanese and count the click.
+// The student then sends the email from their own mail app, so nothing personal is stored here.
+const MAX_PREPARE_PER_HOUR = 30;
+async function handlePrepare(request, env) {
+  const origin = request.headers.get('origin');
+  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ ok: false, error: 'origin' }, 403);
+  if (Number(request.headers.get('content-length') || 0) > 20000) return json({ ok: false, error: 'too large' }, 413);
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad json' }, 400); }
+  const schoolId = clip(b.schoolId, 20);
+  const lang = LANGS[b.lang] ? b.lang : 'en';
+  const route = ['email', 'site', 'none'].includes(b.route) ? b.route : 'none';
+  const message = clip(b.message, 3000);
+  if (!/^(MOJ|MEXT)-\d+$/.test(schoolId)) return json({ ok: false, error: 'bad school' }, 400);
+
+  const ip = request.headers.get('cf-connecting-ip') || '';
+  const ipHash = ip ? (await sha256(`${env.IP_SALT || 'school-finder'}|${ip}`)).slice(0, 32) : '';
+  if (env.DB) {
+    await ensureSchema(env.DB);
+    if (ipHash) {
+      const since = new Date(Date.now() - 3600e3).toISOString();
+      const row = await env.DB.prepare('SELECT COUNT(*) AS n FROM inquiry_clicks WHERE ip_hash = ? AND created_at > ?').bind(ipHash, since).first();
+      if (row && row.n >= MAX_PREPARE_PER_HOUR) return json({ ok: false, error: 'too many' }, 429);
+    }
+    await env.DB.prepare('INSERT INTO inquiry_clicks (created_at, school_id, lang, route, ip_hash) VALUES (?,?,?,?,?)')
+      .bind(new Date().toISOString(), schoolId, lang, route, ipHash).run();
+  }
+  const ja = lang === 'ja' || !message ? '' : await translate(env, message, lang, 'ja');
+  return json({ ok: true, ja });
+}
+
 async function handleInquiry(request, env) {
   // Only accept posts from this site.
   const origin = request.headers.get('origin');
@@ -174,6 +209,11 @@ async function handleInquiry(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/prepare') {
+      if (request.method !== 'POST') return json({ ok: false, error: 'use POST' }, 405);
+      try { return await handlePrepare(request, env); }
+      catch (e) { console.log('prepare error', String(e && e.stack || e)); return json({ ok: false, error: 'server error' }, 500); }
+    }
     if (url.pathname === '/api/inquiry') {
       if (request.method !== 'POST') return json({ ok: false, error: 'use POST' }, 405);
       try { return await handleInquiry(request, env); }
@@ -189,5 +229,6 @@ export default {
     await ensureSchema(env.DB);
     const cutoff = new Date(Date.now() - KEEP_DAYS * 864e5).toISOString();
     await env.DB.prepare('DELETE FROM inquiries WHERE created_at < ?').bind(cutoff).run();
+    await env.DB.prepare('UPDATE inquiry_clicks SET ip_hash = NULL WHERE created_at < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString()).run();
   },
 };

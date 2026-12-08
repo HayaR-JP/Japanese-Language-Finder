@@ -8,9 +8,10 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 
 ## Features
 
-- **Search and filters:** search by name, city or prefecture. Filter by region, prefecture, MOJ designated and MEXT certified. Filters for cost, start month, course length, dorm, class size and goal switch on as that data is collected.
+- **Search and filters:** search by name, city or prefecture. Filter by region, prefecture, MOJ designated and "Certified for 2029" (MEXT certified), which also has a one-tap button next to Filters. Filters for cost, start month, course length, dorm, class size and goal switch on as that data is collected.
 - **Trust badges:** MOJ designated, MEXT certified, and whether the school is ready for the March 2029 certification deadline.
 - **Map:** OpenStreetMap with a bubble per prefecture showing its school count. Zoom in to see a pin for each school with a known address. Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map.
+- **School results (37 Tokyo schools):** JLPT N1/N2 passes, N1 passes per 100 students, where graduates went (university, vocational school, other) and the Google Maps rating, each with its year and a link to the source page. Schools whose Nisshinkyo page is years old are flagged as old data. Dorm prices show on the card when known.
 - **Total cost calculator:** school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
 - **Compare:** up to 3 schools side by side.
 - **Inquire button:** translates the student's message into Japanese and opens the student's own email app addressed to the school, or the school's contact page when no email is known. See [Inquiries](#inquiries).
@@ -24,7 +25,8 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 | 1,370 designated schools | Immigration Services Agency (MOJ) notice 平成二年法務省告示第百四十五号, Tables 1 and 3 | 20 Oct 2026 |
 | English school names (about 800) | MOJ reference list of Table 1 schools in English | 20 Oct 2026 |
 | 174 certified schools, with address, capacity and website | MEXT portal, list of certified Japanese language institutions (認定日本語教育機関) | 8 Dec 2026 |
-| Fees for 37 Tokyo schools | Each school's page on Nisshinkyo | |
+| Fees, dorm prices, JLPT results and graduate destinations for 37 Tokyo schools | Each school's page on Nisshinkyo (most report FY2024) | Read Oct to Dec 2026 |
+| Google Maps ratings for the same schools (shown with 5+ reviews) | Google Maps | 8 Dec 2026 |
 | Living costs | JASSO student life survey | FY2023 |
 | Minimum wages, immigration fees | Government figures | Oct 2026 |
 | Map coordinates | Geolonia open address data (CC BY 4.0) | |
@@ -39,11 +41,12 @@ docs/                     The website (served as static files)
   index.html              The whole app, with the school list embedded
   i18n.js                 Interface text for all 6 languages
   costs.js                Cost calculator data (built by tools/build_costs.py)
+  outcomes.js             JLPT results, graduate destinations and ratings (built by tools/build_outcomes.py)
   contacts.js             School emails and contact pages for the Inquire button
   data/
     schools.csv           One row per school (also as japanese-language-schools.xlsx)
     geo.json              Map coordinates (built by tools/geocode.py)
-    tokyo-school-costs-nisshinkyo.xlsx   Source for costs.js
+    tokyo-school-costs-nisshinkyo.xlsx   Source for costs.js and outcomes.js
   vendor/leaflet/         Leaflet 1.9.4 and Leaflet.markercluster 1.5.3
 src/worker.js             Cloudflare Worker: serves docs/ and handles /api/* requests
 migrations/               D1 database schema (optional; the worker creates the table itself)
@@ -54,7 +57,8 @@ wrangler.jsonc            Cloudflare Workers configuration
 ## Updating the data
 
 - **Map coordinates:** `python3 tools/geocode.py` geocodes the MEXT addresses offline from Geolonia's data. Schools already placed are kept, so re-run it after adding addresses.
-- **Costs:** edit `docs/data/tokyo-school-costs-nisshinkyo.xlsx`, then run `python3 tools/build_costs.py`. Living costs, minimum wages and fees are constants at the top of that script.
+- **Costs:** edit `docs/data/tokyo-school-costs-nisshinkyo.xlsx`, then run `python3 tools/build_costs.py`.
+- **Results and ratings:** edit the same spreadsheet, then run `python3 tools/build_outcomes.py`. Living costs, minimum wages and fees are constants at the top of that script.
 - **Translations:** edit `docs/i18n.js`. To review them side by side, run `python3 tools/build_review.py review.xlsx` (needs `pip install openpyxl`). It writes a spreadsheet with English next to each language and a column to mark OK or Fix.
 
 The page picks the visitor's browser language. Add `?lang=ja` (or `ne`, `zh`, `vi`, `my`) to the address to force one. School names are not translated.

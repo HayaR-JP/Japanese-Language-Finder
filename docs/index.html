@@ -70,6 +70,16 @@ select.fsel{width:100%;height:44px;border:1.5px solid var(--rule);border-radius:
 .card{background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden;display:grid}
 .ci{padding:14px 16px 10px}
 .nm{font-size:20px;font-weight:700;line-height:1.3;margin:0;overflow-wrap:anywhere}
+.nmr{display:flex;align-items:flex-start;gap:8px}.nmr>div{flex:1;min-width:0}
+.fav{flex:none;width:44px;height:44px;margin:-6px -8px 0 0;border:0;background:none;border-radius:50%;display:grid;place-items:center;color:var(--mut);cursor:pointer}
+.fav svg{width:26px;height:26px}.fav[aria-pressed=true]{color:#d4361c}.fav:hover{background:var(--pale)}
+.mylist h3{margin:16px 0 6px;font-size:16px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.mylist ul{list-style:none;margin:0;padding:0}
+.mylist li{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--rule)}
+.mylist li .who{flex:1;min-width:0}.mylist li .who b{display:block;overflow-wrap:anywhere}
+.mylist li .fav{margin:0;width:40px;height:40px}
+.mylist .btn{min-height:36px;padding:4px 10px;font-size:14px}
+.mylist .empty2{color:var(--mut);font-size:14px;margin:4px 0}
 .loc{color:var(--mut);font-size:14px;margin:2px 0 8px}
 .jpn{margin:2px 0 0;font-size:15px}
 .crs{font-size:13px;color:var(--mut);margin:-4px 0 8px}
@@ -206,6 +216,7 @@ form textarea{min-height:110px;resize:vertical}
       <option value="name" data-t="sort_name">Name (A to Z)</option>
     </select>
     <button class="btn" type="button" id="calcbtn" data-t="calc_btn">Cost calculator</button>
+    <button class="btn" type="button" id="mybtn">My list</button>
     <div class="seg vseg" role="group" aria-label="View" data-t-aria-label="view_aria"><button type="button" id="vlist" aria-pressed="true" data-t="list">List</button><button type="button" id="vmap" aria-pressed="false" data-t="map">Map</button></div>
   </div>
 </div>
@@ -272,10 +283,35 @@ const rentReg=p=>p==='東京都'?'Tokyo':RG[p];
 const IC={ok:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',q:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11.5v.5M6.3 6.4a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'};
 const PAGE=40;
 const FIELD={'留学':'fld_visa','就労':'fld_work','生活':'fld_life'};
-const DEF={reg:'all',pref:'all',mext:false,moj:false};
+const DEF={reg:'all',pref:'all',mext:false,moj:false,fav:false};
 let F={...DEF},cmp=[],sort='pref',q='',shown=PAGE,inq={};
 try{const sv=JSON.parse(localStorage.getItem('jsf.v2')||'null');if(sv){F={...DEF,...sv.F};cmp=(sv.cmp||[]).filter(i=>byId[i]);sort=sv.sort||'pref'}inq=JSON.parse(localStorage.getItem('jsf.inq3')||'{}')||{}}catch(e){}
 const save=()=>{try{localStorage.setItem('jsf.v2',JSON.stringify({F,cmp,sort}))}catch(e){}};
+// Saved schools and recently viewed: kept in this browser only (localStorage), never sent anywhere.
+let fav=[],seen=[];
+try{fav=(JSON.parse(localStorage.getItem('jsf.fav')||'[]')||[]).filter(i=>byId[i]);seen=(JSON.parse(localStorage.getItem('jsf.seen')||'[]')||[]).filter(i=>byId[i])}catch(e){}
+const saveMine=()=>{try{localStorage.setItem('jsf.fav',JSON.stringify(fav));localStorage.setItem('jsf.seen',JSON.stringify(seen))}catch(e){}};
+const SEEN_MAX=30;
+function markSeen(id){if(!byId[id])return;seen=[id,...seen.filter(i=>i!==id)].slice(0,SEEN_MAX);saveMine();myCount()}
+function toggleFav(id){if(!byId[id])return;const on=!fav.includes(id);fav=on?[id,...fav]:fav.filter(i=>i!==id);saveMine();
+ document.querySelectorAll(`.fav[data-id="${id}"]`).forEach(b=>{b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',t(on?'unsave':'save',{s:sName(byId[id])}));b.innerHTML=on?HEART:HEART_O});
+ toast(t(on?'saved_t':'unsaved_t'));myCount();if(F.fav)render(1);if(myOpen())myList()}
+const HEART='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.7 1.1 4.9 2.8 1.2-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="currentColor"/></svg>';
+const HEART_O='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.7 1.1 4.9 2.8 1.2-1.7 2.9-2.8 4.9-2.8 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
+const favBtn=s=>{const on=fav.includes(s.id);return `<button class="fav" type="button" data-a="fav" data-id="${s.id}" aria-pressed="${on}" aria-label="${esc(t(on?'unsave':'save',{s:sName(s)}))}">${on?HEART:HEART_O}</button>`};
+function myCount(){const b=$('mybtn');if(b)b.textContent=fav.length?t('my_n',{n:fav.length}):t('my_list')}
+const myOpen=()=>!$('ov').hidden&&!!$('mylist');
+function myList(){const box=myOpen();
+ const item=id=>{const s=byId[id],c=csch(id),on=cmp.includes(id);
+  return `<li>${favBtn(s)}<div class="who"><b>${esc(sName(s))}</b><span class="sm">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))}${c?' · '+costText(c):''}</span></div>
+  <button class="btn" type="button" data-a="show" data-id="${id}">${t('show_list')}</button><button class="btn" type="button" data-a="cmp" data-id="${id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button></li>`};
+ const html=`<div class="mh"><h2>${t('my_list')}</h2>${closeBtn()}</div>
+ <div class="mylist" id="mylist"><p class="sm" style="margin:4px 0 0">${t('my_note')}</p>
+ <h3><span>${t('saved_h',{n:fav.length})}</span>${fav.length?`<span class="bar" style="gap:6px"><button class="btn" type="button" id="favonly" aria-pressed="${F.fav}">${t('saved_only')}</button><button class="btn pri" type="button" id="favcmp">${t('cmp_saved')}</button></span>`:''}</h3>
+ ${fav.length?`<ul>${fav.map(item).join('')}</ul>`:`<p class="empty2">${t('saved_empty')}</p>`}
+ <h3><span>${t('seen_h')}</span>${seen.length?`<button class="link" type="button" id="seenclr">${t('seen_clear')}</button>`:''}</h3>
+ ${seen.length?`<ul>${seen.map(item).join('')}</ul>`:`<p class="empty2">${t('seen_empty')}</p>`}</div>`;
+ if(box){$('modal').innerHTML=html}else openM(html)}
 const $=id=>document.getElementById(id);
 const toast=m=>{const e=$('toast');e.textContent=m;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('show'),2200)};
 const coll=new Intl.Collator('ja');
@@ -305,7 +341,7 @@ $('lang').value=lang;
 
 function badges(s){return (s.table?`<span class="b ok">${IC.ok}${t('b_moj')}</span>`:`<span class="b no">${t('b_nomoj')}</span>`)+(s.mx?`<span class="b ok">${IC.ok}${t('b_mext')}</span><span class="b ok">${IC.ok}${t('b_ready')}</span>`:`<span class="b no">${t('b_nomext')}</span><span class="b mid">${IC.q}${t('b_needs')}</span>`)}
 function textOk(s){if(!q)return true;const h=(s.name+' '+s.ename+' '+s.city+' '+s.courses+' '+s.pref+' '+s.en+' '+s.reg+' '+rName(s.reg)).toLowerCase();return q.toLowerCase().split(/\s+/).every(w=>h.includes(w))}
-function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)}
+function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)&&(!F.fav||fav.includes(s.id))}
 let R=[],RP=[];
 const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
 const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
@@ -321,7 +357,7 @@ function resFacts(s){const o=och(s.id);if(!o||(!o.n1&&!o.gr&&!o.gm))return '';
  return `<dl class="facts res">${f.join('')}</dl><p class="rsrc">${o.stale?`<span class="b risk">${t('stale',{y:o.jy||o.dy||''})}</span> `:''}<a class="sm" href="${esc(safeUrl(o.src))}" target="_blank" rel="noopener">${t('res_src',{d:esc(o.upd)})}</a> · <button class="link sm" type="button" data-a="exres">${t('ex_res_t')}</button></p>`}
 function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
  return `<article class="card" id="c-${s.id}">
- <div class="ci"><h3 class="nm">${esc(sName(s))}</h3>${alt?`<p class="jpn${cjk()?'':' jp'}">${esc(alt)}</p>`:''}<p class="loc">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))} · ${s.id}</p>
+ <div class="ci"><div class="nmr"><div><h3 class="nm">${esc(sName(s))}</h3>${alt?`<p class="jpn${cjk()?'':' jp'}">${esc(alt)}</p>`:''}<p class="loc">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))} · ${s.id}</p></div>${favBtn(s)}</div>
  ${s.courses?`<p class="crs">${t('courses',{x:esc(s.courses)})}</p>`:''}
  <div class="badges">${badges(s)}</div>
  <dl class="facts">
@@ -345,7 +381,7 @@ function render(keep){
  RP=S.filter(s=>textOk(s)&&regOk(s));
  R=RP.filter(s=>F.pref==='all'||s.pref===F.pref);
  R.sort(sort==='name'?(a,b)=>coll.compare((a.ename||a.name).toLowerCase(),(b.ename||b.name).toLowerCase()):(a,b)=>ORD[a.pref]-ORD[b.pref]||a.id.localeCompare(b.id));
- const act=[];if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
+ const act=[];if(F.fav)act.push(['fav',t('saved_only')]);if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
  $('summary').innerHTML=`<b>${t('summary',{n:fmt(R.length),total:fmt(S.length)})}</b>${R.length>shown?`<span class="sm">${t('showing',{n:shown})}</span>`:''}`;
  $('active').innerHTML=act.map(([k,l])=>`<button type="button" data-k="${k}" aria-label="${esc(t('remove',{x:l}))}">${esc(l)} ×</button>`).join('');
  $('fbtn').textContent=act.length?t('filters_n',{n:act.length}):t('filters');
@@ -353,7 +389,7 @@ function render(keep){
  $('list').innerHTML=R.length?R.slice(0,shown).map(card).join(''):`<div class="empty"><h3>${t('empty_h')}</h3><p>${t('empty_p')}</p><button class="btn pri" type="button" id="reset2">${t('clear_all')}</button></div>`;
  $('more').innerHTML=R.length>shown?`<button class="btn" type="button" id="showmore">${t('show_more',{n:Math.min(PAGE,R.length-shown)})}</button>`:'';
  const qb=$('q2029');qb.setAttribute('aria-pressed',F.mext);qb.textContent=t('q2029',{n:fmt(S.filter(s=>s.mx).length)});
- renderTray();drawMap();renderStn();save()}
+ myCount();renderTray();drawMap();renderStn();save()}
 // ---- map (Leaflet + OpenStreetMap, loaded only when the map is on screen)
 let M=null,GEO=null,mapP=null,prefLayer=null,pinLayer=null,PB={},PM={};
 const PIN_Z=9;
@@ -601,15 +637,22 @@ document.addEventListener('click',e=>{const tg=e.target;
   if(tg.id==='clearpref'){F.pref='all';renderFilters();render();if(M&&M.getZoom()>=PIN_Z)M.flyTo([37.5,137.5],5,{duration:.6});return}
   if(tg.id==='seelist'){setView('list');return scrollTo({top:0})}
   if(tg.id==='calcbtn')return calcOpen();
+  if(tg.id==='mybtn')return myList();
+  if(tg.id==='seenclr'){seen=[];saveMine();return myList()}
+  if(tg.id==='favonly'){F.fav=!F.fav;render();closeM();setView('list');return scrollTo({top:0})}
+  if(tg.id==='favcmp'){const n=fav.slice(0,3);cmp=n;render(1);if(fav.length>3)toast(t('cmp_first3'));return compare()}
  const rm=tg.closest('[data-rm]');if(rm){cmp=cmp.filter(i=>i!==rm.dataset.rm);return render(1)}
  if(tg.closest('[data-close]')||tg.id==='ov')return closeM();
   const sg=tg.closest('[data-cm],[data-ch]');if(sg&&$('calcf')){if(sg.dataset.cm)CS.m=+sg.dataset.cm;else{CS.h=sg.dataset.ch;CS.rent=null}return calcUpdate(1)}
+ const card=tg.closest('.card');if(card&&tg.closest('a,button'))markSeen(card.id.slice(2));
  const a=tg.closest('[data-a]');if(!a)return;if(a.dataset.a==='exres')return $('explain').click();const id=a.dataset.id,s=byId[id]||{};
- if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast(t('cmp_full'));return}else cmp.push(id);render(1)}
+ if(a.dataset.a==='fav')return toggleFav(id);
+ if(!card&&id&&['map','calc','inq','show'].includes(a.dataset.a)&&!a.closest('#mylist'))markSeen(id);
+ if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast(t('cmp_full'));return}else cmp.push(id);render(1);if(myOpen())myList()}
   else if(a.dataset.a==='map'){F.pref=s.pref;renderFilters();render(1);setView('map');if(innerWidth>=760)$('mapwrap').scrollIntoView({behavior:'smooth',block:'nearest'});focusSchool(id)}
   else if(a.dataset.a==='calc')calcOpen(id);
   else if(a.dataset.a==='calcp')calcOpen('',a.dataset.p);
-  else if(a.dataset.a==='show'){F.pref=s.pref;q='';$('q').value='';renderFilters();render();const i=R.findIndex(x=>x.id===id);if(i>=shown){shown=i+1;render(1)}
+  else if(a.dataset.a==='show'){if(a.closest('#mylist'))closeM();F.pref=s.pref;F.fav=false;q='';$('q').value='';renderFilters();render();const i=R.findIndex(x=>x.id===id);if(i>=shown){shown=i+1;render(1)}
    setView('list');const c=$('c-'+id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});c.setAttribute('tabindex','-1');c.focus({preventScroll:true})}}
  else if(a.dataset.a==='inq')inquiry(id)});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('ov').hidden)closeM();else fOpen(false)}});

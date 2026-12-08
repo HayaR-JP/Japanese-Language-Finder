@@ -15,9 +15,14 @@ To find the best school you want from tons of options. A neutral search and comp
 
 ## Data
 
-- `data/schools.csv` and `data/japanese-language-schools.xlsx`: one row per school, with MOJ and MEXT status, prefecture, and (for certified schools) city, address, capacity and website. Empty cells are not yet collected. The workbook's About sheet lists sources and how the lists were matched.
-- The same data is embedded in `index.html`.
+- `docs/data/schools.csv` and `docs/data/japanese-language-schools.xlsx`: one row per school, with MOJ and MEXT status, prefecture, and (for certified schools) city, address, capacity and website. Empty cells are not yet collected. The workbook's About sheet lists sources and how the lists were matched.
+- The same data is embedded in `docs/index.html`.
 
 ## Run it
 
-It's one static file. Open `index.html` in a browser, or turn on GitHub Pages (Settings > Pages > Deploy from branch > `main` / root) to share a link.
+The site is one static page in `docs/`. Open `docs/index.html` in a browser.
+
+## Deploy
+
+- **Cloudflare Workers:** `wrangler.jsonc` serves `docs/` as static assets. Build command: leave empty. Deploy command: `npx wrangler deploy`.
+- **GitHub Pages:** Settings > Pages > Deploy from branch > `main`, folder `/docs`.

@@ -249,7 +249,16 @@ window.I18N = {
   "seen_h": "Recently viewed",
   "seen_clear": "Clear",
   "seen_empty": "Schools you look into (map, costs, contact, compare or a link) appear here.",
-  "cmp_first3": "Compare shows your first 3 saved schools."
+  "cmp_first3": "Compare shows your first 3 saved schools.",
+  "goal_h": "What do you want to do after language school?",
+  "goal_uni": "Japanese university or grad school",
+  "goal_voc": "Vocational school (senmon)",
+  "goal_n1": "Pass JLPT N1",
+  "goal_hint": "Pick a goal to see which schools lead there, ranked by their own graduate figures.",
+  "goal_note": "Ranking the {n} schools that report this (Tokyo only so far, mostly FY2024, school-reported). Jobs in Japan will come with student reviews.",
+  "grank_uni": "#{r} for university: {x}% of graduates went on to university or grad school",
+  "grank_voc": "#{r} for vocational school: {x}% of graduates went to a senmon school",
+  "grank_n1": "#{r} for N1: {x} N1 passes per 100 students"
 },
 "ja": {
   "_name": "日本語",
@@ -499,7 +508,16 @@ window.I18N = {
   "seen_h": "最近見た学校",
   "seen_clear": "消去",
   "seen_empty": "地図・費用・問い合わせなどを開いた学校がここに表示されます。",
-  "cmp_first3": "保存した学校のうち最初の3校を比較しています。"
+  "cmp_first3": "保存した学校のうち最初の3校を比較しています。",
+  "goal_h": "日本語学校の後、何をしたいですか？",
+  "goal_uni": "日本の大学・大学院",
+  "goal_voc": "専門学校",
+  "goal_n1": "JLPT N1合格",
+  "goal_hint": "目標を選ぶと、そこにつながる学校を卒業生の実績順に表示します。",
+  "goal_note": "この数字を公表している{n}校を順位付けしています（現在は東京のみ、主に2024年度、学校の自己申告）。日本での就職は学生の口コミと一緒に追加予定です。",
+  "grank_uni": "大学進学 {r}位：卒業生の{x}%が大学・大学院へ",
+  "grank_voc": "専門学校進学 {r}位：卒業生の{x}%が専門学校へ",
+  "grank_n1": "N1 {r}位：在籍100人あたり{x}人合格"
 },
 "ne": {
   "_name": "नेपाली",
@@ -749,7 +767,16 @@ window.I18N = {
   "seen_h": "हालै हेरिएका",
   "seen_clear": "मेटाउनुहोस्",
   "seen_empty": "तपाईंले नक्सा, खर्च वा सम्पर्क खोलेका विद्यालयहरू यहाँ देखिन्छन्।",
-  "cmp_first3": "तपाईंले सेभ गरेका पहिलो 3 विद्यालय तुलना गरिँदैछ।"
+  "cmp_first3": "तपाईंले सेभ गरेका पहिलो 3 विद्यालय तुलना गरिँदैछ।",
+  "goal_h": "भाषा विद्यालयपछि तपाईं के गर्न चाहनुहुन्छ?",
+  "goal_uni": "जापानी विश्वविद्यालय वा स्नातकोत्तर",
+  "goal_voc": "व्यावसायिक विद्यालय (सेन्मोन)",
+  "goal_n1": "JLPT N1 उत्तीर्ण",
+  "goal_hint": "लक्ष्य छान्नुहोस्, विद्यालयहरू तिनका स्नातकको तथ्याङ्कअनुसार क्रमबद्ध देखिन्छन्।",
+  "goal_note": "यो तथ्याङ्क सार्वजनिक गर्ने {n} विद्यालयको क्रम देखाइएको छ (अहिले टोकियो मात्र, प्रायः शैक्षिक वर्ष 2024, विद्यालय आफैँले दिएको)। जापानमा जागिरको जानकारी विद्यार्थी समीक्षासँगै आउनेछ।",
+  "grank_uni": "विश्वविद्यालयका लागि #{r}: {x}% स्नातक विश्वविद्यालय वा स्नातकोत्तरमा गए",
+  "grank_voc": "व्यावसायिक विद्यालयका लागि #{r}: {x}% स्नातक सेन्मोन विद्यालयमा गए",
+  "grank_n1": "N1 का लागि #{r}: प्रति 100 विद्यार्थी {x} जना N1 उत्तीर्ण"
 },
 "zh": {
   "_name": "中文（简体）",
@@ -999,7 +1026,16 @@ window.I18N = {
   "seen_h": "最近浏览",
   "seen_clear": "清除",
   "seen_empty": "你打开过地图、费用或咨询的学校会显示在这里。",
-  "cmp_first3": "比较显示你最先收藏的3所学校。"
+  "cmp_first3": "比较显示你最先收藏的3所学校。",
+  "goal_h": "读完语言学校后，你想做什么？",
+  "goal_uni": "日本的大学或研究生院",
+  "goal_voc": "专门学校",
+  "goal_n1": "通过JLPT N1",
+  "goal_hint": "选择目标，即可按毕业生数据查看通往该目标的学校排名。",
+  "goal_note": "正在为公布该数据的{n}所学校排名（目前仅限东京，主要为2024年度，由学校自行申报）。在日本就业的信息将随学生评价一起推出。",
+  "grank_uni": "升学大学第{r}名：{x}%的毕业生升入大学或研究生院",
+  "grank_voc": "升学专门学校第{r}名：{x}%的毕业生进入专门学校",
+  "grank_n1": "N1第{r}名：每100名在校生有{x}人通过"
 },
 "vi": {
   "_name": "Tiếng Việt",
@@ -1249,7 +1285,16 @@ window.I18N = {
   "seen_h": "Đã xem gần đây",
   "seen_clear": "Xóa",
   "seen_empty": "Các trường bạn mở bản đồ, chi phí hoặc liên hệ sẽ hiện ở đây.",
-  "cmp_first3": "Đang so sánh 3 trường đầu tiên bạn đã lưu."
+  "cmp_first3": "Đang so sánh 3 trường đầu tiên bạn đã lưu.",
+  "goal_h": "Sau trường tiếng, bạn muốn làm gì?",
+  "goal_uni": "Đại học hoặc cao học ở Nhật",
+  "goal_voc": "Trường senmon (dạy nghề)",
+  "goal_n1": "Đỗ JLPT N1",
+  "goal_hint": "Chọn một mục tiêu để xem trường nào dẫn đến đó, xếp hạng theo số liệu học viên tốt nghiệp của chính trường.",
+  "goal_note": "Đang xếp hạng {n} trường có công bố số liệu này (hiện chỉ ở Tokyo, chủ yếu năm học 2024, do trường tự báo cáo). Thông tin việc làm ở Nhật sẽ có cùng với đánh giá của học viên.",
+  "grank_uni": "Hạng {r} về đại học: {x}% học viên tốt nghiệp vào đại học hoặc cao học",
+  "grank_voc": "Hạng {r} về trường senmon: {x}% học viên tốt nghiệp vào trường senmon",
+  "grank_n1": "Hạng {r} về N1: {x} người đỗ N1 trên 100 học viên"
 },
 "my": {
   "_name": "မြန်မာ",
@@ -1499,6 +1544,15 @@ window.I18N = {
   "seen_h": "မကြာသေးမီက ကြည့်ခဲ့သည်",
   "seen_clear": "ရှင်းရန်",
   "seen_empty": "မြေပုံ၊ စရိတ် သို့မဟုတ် ဆက်သွယ်ရန် ဖွင့်ခဲ့သော ကျောင်းများ ဤနေရာတွင် ပေါ်မည်။",
-  "cmp_first3": "သင်သိမ်းထားသော ပထမ ကျောင်း 3 ကျောင်းကို နှိုင်းယှဉ်နေသည်။"
+  "cmp_first3": "သင်သိမ်းထားသော ပထမ ကျောင်း 3 ကျောင်းကို နှိုင်းယှဉ်နေသည်။",
+  "goal_h": "ဘာသာစကားကျောင်းပြီးနောက် ဘာလုပ်ချင်ပါသလဲ?",
+  "goal_uni": "ဂျပန်တက္ကသိုလ် သို့မဟုတ် ဘွဲ့လွန်",
+  "goal_voc": "အသက်မွေးပညာကျောင်း (senmon)",
+  "goal_n1": "JLPT N1 အောင်ရန်",
+  "goal_hint": "ရည်မှန်းချက်တစ်ခု ရွေးပါ၊ ထိုနေရာသို့ ရောက်စေသော ကျောင်းများကို ကျောင်းဆင်းများ၏ ကိန်းဂဏန်းအလိုက် အဆင့်စီ ပြပါမည်။",
+  "goal_note": "ဤဒေတာကို ထုတ်ပြန်သော ကျောင်း {n} ကျောင်းကို အဆင့်စီထားသည် (ယခု တိုကျိုသာ၊ အများစု 2024 ပညာသင်နှစ်၊ ကျောင်းကိုယ်တိုင် တင်ပြချက်)။ ဂျပန်တွင် အလုပ်အကိုင်အချက်အလက်များကို ကျောင်းသားသုံးသပ်ချက်များနှင့်အတူ ထည့်ပါမည်။",
+  "grank_uni": "တက္ကသိုလ်အတွက် #{r}: ကျောင်းဆင်း {x}% တက္ကသိုလ် သို့မဟုတ် ဘွဲ့လွန်သို့",
+  "grank_voc": "အသက်မွေးပညာကျောင်းအတွက် #{r}: ကျောင်းဆင်း {x}% senmon ကျောင်းသို့",
+  "grank_n1": "N1 အတွက် #{r}: ကျောင်းသား 100 ဦးလျှင် {x} ဦး N1 အောင်"
 }
 };

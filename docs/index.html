@@ -62,6 +62,9 @@ select.fsel{width:100%;height:44px;border:1.5px solid var(--rule);border-radius:
 .soon p{margin:0 0 8px;font-size:14px;color:var(--mut)}
 .soon .chips .chip{min-height:32px;font-size:13px}
 .link{background:none;border:0;color:var(--ind);text-decoration:underline;padding:6px 0;font-size:14px}
+.goals{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.goals h2{font-size:16px;margin:0 0 8px}.goals .chips{display:flex;flex-wrap:wrap;gap:6px}.goals .note{margin:8px 0 0}
+.grank{display:inline-block;margin:0 0 8px;padding:4px 10px;border-radius:8px;background:var(--pale);color:var(--ind);font-weight:700;font-size:14px}
 #summary{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:8px}
 #summary b{font-size:20px;font-family:"Zen Kaku Gothic New",sans-serif}
 #active{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
@@ -235,6 +238,7 @@ form textarea{min-height:110px;resize:vertical}
     <div class="fg bar"><button class="btn" type="button" id="freset" data-t="reset">Reset</button><button class="btn pri" type="button" id="fdone">Show schools</button></div>
   </aside>
   <section id="results" aria-live="polite">
+    <div class="goals" id="goals"></div>
     <div id="summary"></div>
     <div id="active"></div>
     <div id="list"></div>
@@ -278,12 +282,23 @@ const pc=(a,b)=>b?Math.round(a/b*100):0;
 const dormText=c=>c&&c.dorm?t('dorm_val',{x:c.dorm[0]===c.dorm[1]?yen(c.dorm[0]):yen(c.dorm[0])+'–'+yen(c.dorm[1])}):'';
 const n1Text=o=>t('n1_val',{p:fmt(o.n1[1]),n:fmt(o.n1[0]),r:pc(o.n1[1],o.n1[0])});
 const n1p=o=>o.st?(o.n1[1]/o.st*100).toFixed(1):'';
+// Goal finder: rank schools by where their graduates went, from the school-reported Nisshinkyo figures.
+// Old (stale) data and schools with under 10 graduates are left out of the ranking.
+const GOALS={
+ uni:o=>o.gr&&!o.stale?o.up/o.gr*100:null,
+ voc:o=>o.gr&&!o.stale?o.voc/o.gr*100:null,
+ n1:o=>o.n1&&o.st&&!o.stale?o.n1[1]/o.st*100:null};
+const goalVal=(g,id)=>{const o=och(id);return o?GOALS[g](o):null};
+let GRANK={};
+function renderGoals(){const n=Object.keys(OC).filter(id=>F.goal&&goalVal(F.goal,id)!=null).length;
+ $('goals').innerHTML=`<h2>${t('goal_h')}</h2><div class="chips">${['uni','voc','n1'].map(g=>`<button type="button" class="chip" data-goal="${g}" aria-pressed="${F.goal===g}">${t('goal_'+g)}</button>`).join('')}</div>
+ <p class="note">${F.goal?t('goal_note',{n}):t('goal_hint')}</p>`}
 const gmText=o=>t('gm_val',{r:o.gm[0].toFixed(1),n:fmt(o.gm[1])});
 const rentReg=p=>p==='東京都'?'Tokyo':RG[p];
 const IC={ok:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',q:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11.5v.5M6.3 6.4a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'};
 const PAGE=40;
 const FIELD={'留学':'fld_visa','就労':'fld_work','生活':'fld_life'};
-const DEF={reg:'all',pref:'all',mext:false,moj:false,fav:false};
+const DEF={reg:'all',pref:'all',mext:false,moj:false,fav:false,goal:''};
 let F={...DEF},cmp=[],sort='pref',q='',shown=PAGE,inq={};
 try{const sv=JSON.parse(localStorage.getItem('jsf.v2')||'null');if(sv){F={...DEF,...sv.F};cmp=(sv.cmp||[]).filter(i=>byId[i]);sort=sv.sort||'pref'}inq=JSON.parse(localStorage.getItem('jsf.inq3')||'{}')||{}}catch(e){}
 const save=()=>{try{localStorage.setItem('jsf.v2',JSON.stringify({F,cmp,sort}))}catch(e){}};
@@ -341,7 +356,7 @@ $('lang').value=lang;
 
 function badges(s){return (s.table?`<span class="b ok">${IC.ok}${t('b_moj')}</span>`:`<span class="b no">${t('b_nomoj')}</span>`)+(s.mx?`<span class="b ok">${IC.ok}${t('b_mext')}</span><span class="b ok">${IC.ok}${t('b_ready')}</span>`:`<span class="b no">${t('b_nomext')}</span><span class="b mid">${IC.q}${t('b_needs')}</span>`)}
 function textOk(s){if(!q)return true;const h=(s.name+' '+s.ename+' '+s.city+' '+s.courses+' '+s.pref+' '+s.en+' '+s.reg+' '+rName(s.reg)).toLowerCase();return q.toLowerCase().split(/\s+/).every(w=>h.includes(w))}
-function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)&&(!F.fav||fav.includes(s.id))}
+function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)&&(!F.fav||fav.includes(s.id))&&(!F.goal||goalVal(F.goal,s.id)!=null)}
 let R=[],RP=[];
 const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
 const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
@@ -359,6 +374,7 @@ function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
  return `<article class="card" id="c-${s.id}">
  <div class="ci"><div class="nmr"><div><h3 class="nm">${esc(sName(s))}</h3>${alt?`<p class="jpn${cjk()?'':' jp'}">${esc(alt)}</p>`:''}<p class="loc">${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))} · ${s.id}</p></div>${favBtn(s)}</div>
  ${s.courses?`<p class="crs">${t('courses',{x:esc(s.courses)})}</p>`:''}
+ ${F.goal&&GRANK[s.id]?`<p class="grank">${t('grank_'+F.goal,{r:GRANK[s.id],x:F.goal==='n1'?goalVal('n1',s.id).toFixed(1):Math.round(goalVal(F.goal,s.id))})}</p>`:''}
  <div class="badges">${badges(s)}</div>
  <dl class="facts">
   ${s.mx?`<div><dt>${t('capacity')}</dt><dd>${t('students',{n:fmt(s.mx[1])})}</dd></div><div><dt>${t('course_type')}</dt><dd>${ctype(s)}</dd></div><div><dt>${t('certified')}</dt><dd>${esc(s.mx[2])}</dd></div>${s.mx[4]?`<div><dt>${t('website')}</dt><dd><a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a></dd></div>`:''}`:''}
@@ -380,8 +396,8 @@ function render(keep){
  if(!keep)shown=PAGE;
  RP=S.filter(s=>textOk(s)&&regOk(s));
  R=RP.filter(s=>F.pref==='all'||s.pref===F.pref);
- R.sort(sort==='name'?(a,b)=>coll.compare((a.ename||a.name).toLowerCase(),(b.ename||b.name).toLowerCase()):(a,b)=>ORD[a.pref]-ORD[b.pref]||a.id.localeCompare(b.id));
- const act=[];if(F.fav)act.push(['fav',t('saved_only')]);if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
+ if(F.goal){R.sort((a,b)=>goalVal(F.goal,b.id)-goalVal(F.goal,a.id));GRANK={};R.forEach((s,i)=>GRANK[s.id]=i+1)}else R.sort(sort==='name'?(a,b)=>coll.compare((a.ename||a.name).toLowerCase(),(b.ename||b.name).toLowerCase()):(a,b)=>ORD[a.pref]-ORD[b.pref]||a.id.localeCompare(b.id));
+ const act=[];if(F.goal)act.push(['goal',t('goal_'+F.goal)]);if(F.fav)act.push(['fav',t('saved_only')]);if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
  $('summary').innerHTML=`<b>${t('summary',{n:fmt(R.length),total:fmt(S.length)})}</b>${R.length>shown?`<span class="sm">${t('showing',{n:shown})}</span>`:''}`;
  $('active').innerHTML=act.map(([k,l])=>`<button type="button" data-k="${k}" aria-label="${esc(t('remove',{x:l}))}">${esc(l)} ×</button>`).join('');
  $('fbtn').textContent=act.length?t('filters_n',{n:act.length}):t('filters');
@@ -389,7 +405,7 @@ function render(keep){
  $('list').innerHTML=R.length?R.slice(0,shown).map(card).join(''):`<div class="empty"><h3>${t('empty_h')}</h3><p>${t('empty_p')}</p><button class="btn pri" type="button" id="reset2">${t('clear_all')}</button></div>`;
  $('more').innerHTML=R.length>shown?`<button class="btn" type="button" id="showmore">${t('show_more',{n:Math.min(PAGE,R.length-shown)})}</button>`:'';
  const qb=$('q2029');qb.setAttribute('aria-pressed',F.mext);qb.textContent=t('q2029',{n:fmt(S.filter(s=>s.mx).length)});
- myCount();renderTray();drawMap();renderStn();save()}
+ renderGoals();myCount();renderTray();drawMap();renderStn();save()}
 // ---- map (Leaflet + OpenStreetMap, loaded only when the map is on screen)
 let M=null,GEO=null,mapP=null,prefLayer=null,pinLayer=null,PB={},PM={};
 const PIN_Z=9;
@@ -638,6 +654,7 @@ document.addEventListener('click',e=>{const tg=e.target;
   if(tg.id==='seelist'){setView('list');return scrollTo({top:0})}
   if(tg.id==='calcbtn')return calcOpen();
   if(tg.id==='mybtn')return myList();
+  const gb=tg.closest('[data-goal]');if(gb){F.goal=F.goal===gb.dataset.goal?'':gb.dataset.goal;renderFilters();return render()}
   if(tg.id==='seenclr'){seen=[];saveMine();return myList()}
   if(tg.id==='favonly'){F.fav=!F.fav;render();closeM();setView('list');return scrollTo({top:0})}
   if(tg.id==='favcmp'){const n=fav.slice(0,3);cmp=n;render(1);if(fav.length>3)toast(t('cmp_first3'));return compare()}

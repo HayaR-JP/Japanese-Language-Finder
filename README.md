@@ -8,7 +8,8 @@ To find the best school you want from tons of options. A neutral search and comp
 
 - Search and filters: region, prefecture, MOJ designated, MEXT certified (cost, start month, course length, dorm, class size and goal switch on once collected)
 - Trust badges: MOJ designated, MEXT certified, and readiness for the March 2029 certification deadline
-- Tile map of Japan's 47 prefectures shaded by number of schools (station and rent data still to collect)
+- Interactive map (Leaflet + OpenStreetMap): every prefecture shows its full name and school count; zoom in to see a pin for each school with a known address (169 at street-block level, 5 at city level). Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map
+- Total cost calculator: school fees (real figures for 37 Tokyo schools, typical price otherwise), rent by region, living costs, visa extension and part-time income, as a course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from
 - Side-by-side comparison of up to 3 schools
 - Inquiry form for each school: saved in a database and emailed to the site owner, with the message machine-translated into Japanese and English
 - Language menu: English, 日本語, नेपाली, 中文（简体）, Tiếng Việt, မြန်မာ
@@ -18,6 +19,11 @@ To find the best school you want from tons of options. A neutral search and comp
 
 - `docs/data/schools.csv` and `docs/data/japanese-language-schools.xlsx`: one row per school, with MOJ and MEXT status, prefecture, and (for certified schools) city, address, capacity and website. Empty cells are not yet collected. The workbook's About sheet lists sources and how the lists were matched.
 - The same data is embedded in `docs/index.html`.
+- `docs/data/geo.json`: map coordinates. Built by `python3 tools/geocode.py` from the MEXT addresses, using Geolonia's open address data (CC BY 4.0); no geocoding API is called. Re-run after adding addresses: schools already placed are kept.
+- `docs/costs.js`: cost calculator data. Built by `python3 tools/build_costs.py` from `docs/data/tokyo-school-costs-nisshinkyo.xlsx` (37 Tokyo schools' Nisshinkyo pages). Living costs (JASSO FY2023 survey), minimum wages (October 2026) and fees (immigration fees from 1 October 2026) are constants at the top of that script.
+- `docs/vendor/leaflet/`: Leaflet 1.9.4 and Leaflet.markercluster 1.5.3, served from the site so the map doesn't depend on a CDN. They load only when the map is on screen (on phones, when you tap Map).
+
+Map tiles come from the OpenStreetMap Foundation's free tile server, which is fine for a prototype but asks heavy users to move elsewhere. If traffic grows, switch the tile URL in `ensureMap()` in `docs/index.html` to a hosted provider (for example MapTiler or Stadia Maps, both with free tiers).
 
 ## Languages
 

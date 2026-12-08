@@ -42,7 +42,7 @@ One-time setup in the Cloudflare dashboard (Workers & Pages > `www` > Settings >
 - `INQUIRY_TO`: the inbox that receives inquiries. Until a domain is verified in Resend, this must be the email you signed up to Resend with.
 - `MAIL_FROM` (optional): e.g. `School Finder <hello@yourdomain.com>` once a domain is verified in Resend
 
-D1: create a database named `schoolfinder-inquiries` (Storage & Databases > D1), then add its ID to `wrangler.jsonc` (see the comment there). To read inquiries: D1 > `schoolfinder-inquiries` > Console, `SELECT * FROM inquiries ORDER BY id DESC;`
+D1: the database `schoolfinder-inquiries` is already linked in `wrangler.jsonc`. To read inquiries: D1 > `schoolfinder-inquiries` > Console, `SELECT * FROM inquiries ORDER BY id DESC;`
 
 ## Run it
 

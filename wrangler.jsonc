@@ -13,11 +13,16 @@
   // Deletes inquiries older than 12 months, every day at 03:00 UTC.
   "triggers": { "crons": ["0 3 * * *"] },
   "observability": { "enabled": true },
+  // D1 database that stores inquiries (table "inquiries" is created by the worker on first use).
+  "d1_databases": [
+    { "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "e5447849-0550-423c-b7a6-d42646e195a5" }
+  ],
   // Bindings for preview builds of pull requests (wrangler preview). Previews skip the cron trigger.
+  // Previews use the same database, so test inquiries sent from a preview show up there too.
   "previews": {
-    "ai": { "binding": "AI" }
+    "ai": { "binding": "AI" },
+    "d1_databases": [
+      { "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "e5447849-0550-423c-b7a6-d42646e195a5" }
+    ]
   }
-  // D1 database for saving inquiries. Create it in the Cloudflare dashboard (Storage & Databases > D1),
-  // then replace the comment below with this block, using the database ID it shows:
-  // ,"d1_databases": [{ "binding": "DB", "database_name": "schoolfinder-inquiries", "database_id": "PASTE-ID-HERE" }]
 }

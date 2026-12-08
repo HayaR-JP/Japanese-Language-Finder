@@ -1,6 +1,6 @@
 {
   // Cloudflare Workers static site: serves the site in docs/.
-  "name": "japanese-language-finder",
+  "name": "www",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./docs"

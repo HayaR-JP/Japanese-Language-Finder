@@ -24,5 +24,5 @@ The site is one static page in `docs/`. Open `docs/index.html` in a browser.
 
 ## Deploy
 
-- **Cloudflare Workers:** `wrangler.jsonc` serves `docs/` as static assets. Build command: leave empty. Deploy command: `npx wrangler deploy`.
+- **Cloudflare Workers:** `wrangler.jsonc` serves `docs/` as static assets. Build command: leave empty. Deploy command: `npx wrangler deploy`. The worker is named `www`, so the site is at `www.<your-subdomain>.workers.dev`.
 - **GitHub Pages:** Settings > Pages > Deploy from branch > `main`, folder `/docs`.

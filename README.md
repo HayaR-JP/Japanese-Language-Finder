@@ -44,7 +44,7 @@ MEXT schools were matched to MOJ rows by name within the same prefecture. 94 mat
 docs/                     The website (served as static files)
   index.html              The whole app, with the school list embedded
   i18n.js                 Interface text for all 6 languages
-  costs.js                Cost calculator data (built by tools/build_costs.py)
+  costs.js                Fees, dorm and rent data (built by tools/build_costs.py)
   outcomes.js             JLPT results, graduate destinations and ratings (built by tools/build_outcomes.py)
   contacts.js             School emails and contact pages for the Inquire button
   data/

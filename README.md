@@ -8,8 +8,8 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 
 ## Features
 
-- **Search and filters:** search by name, city or prefecture. Filter by region, prefecture, MOJ designated and "Certified for 2029" (MEXT certified), which also has a one-tap button next to Filters. Filters for cost, start month, course length, dorm, class size and goal switch on as that data is collected.
-- **Trust badges:** MOJ designated, MEXT certified, and whether the school is ready for the March 2029 certification deadline.
+- **Search and filters:** search by name, city or prefecture. Filter by region, prefecture, "Can sponsor a student visa", MOJ designated and "Certified for 2029" (MEXT certified). Student visa and Certified for 2029 also have one-tap buttons next to Filters. Filters for cost, start month, course length, dorm, class size and goal switch on as that data is collected.
+- **Trust badges:** whether the school can sponsor a student visa, MOJ designated (or removed from the MOJ list), MEXT certified, and whether the school is ready for the March 2029 certification deadline. See [Student visa sponsorship](#student-visa-sponsorship).
 - **Map:** OpenStreetMap with a bubble per prefecture showing its school count. Zoom in to see a pin for each school with a known address. Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map.
 - **School results (37 Tokyo schools):** JLPT N1/N2 passes, N1 passes per 100 students, where graduates went (university, vocational school, other) and the Google Maps rating, each with its year and a link to the source page. Schools whose Nisshinkyo page is years old are flagged as old data. Dorm prices show on the card when known.
 - **Total cost calculator:** type a school's name to pick it (the field suggests matches in the current language); school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
@@ -26,7 +26,7 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 
 | Data | Source | Date |
 | --- | --- | --- |
-| 1,370 designated schools | Immigration Services Agency (MOJ) notice 平成二年法務省告示第百四十五号, Tables 1 and 3 | 20 Oct 2026 |
+| 1,370 schools on the MOJ notice: 822 currently designated (Table 1) and 548 removed (Table 3) | Immigration Services Agency (MOJ) notice 平成二年法務省告示第百四十五号, Tables 1 and 3 | 20 Oct 2026 |
 | English school names (about 800) | MOJ reference list of Table 1 schools in English | 20 Oct 2026 |
 | 174 certified schools, with address, capacity and website | MEXT portal, list of certified Japanese language institutions (認定日本語教育機関) | 8 Dec 2026 |
 | Fees, dorm prices, JLPT results and graduate destinations for 37 Tokyo schools | Each school's page on Nisshinkyo (most report FY2024) | Read Oct to Dec 2026 |
@@ -37,6 +37,20 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 | Map tiles | OpenStreetMap | |
 
 MEXT schools were matched to MOJ rows by name within the same prefecture. 94 matched; the other 80 are newer schools certified directly by MEXT. Together that makes 1,450 schools.
+
+## Student visa sponsorship
+
+A school can sponsor a student (留学) visa, meaning it files the Certificate of Eligibility for the student, if it is on the current MOJ list or is a MEXT-certified school with a student course. The Immigration Services Agency says so on its page for prospective students (日本語教育機関への入学をお考えのみなさまへ): a student visa for language study needs a 告示 school or a 認定日本語教育機関.
+
+| Rule | Schools | Sponsors? |
+| --- | --- | --- |
+| On MOJ Table 1 (current designated schools) | 822 | Yes. Those not MEXT certified by 31 March 2029 lose this. |
+| Not on Table 1, MEXT certified with a student course | 116 (76 new schools, 40 that moved from Table 1 to Table 3 when certified) | Yes |
+| On MOJ Table 3 and not MEXT certified | 508 | No |
+| MEXT certified for a course for workers only | 4 | No |
+| **Total that can sponsor** | **938 of 1,450** | |
+
+Table 3 lists schools that are no longer designated. Two checks support this: the agency's reporting page addresses only Table 1 schools, and every MEXT-certified school in Table 3 was certified before the 20 Oct 2026 list, while every certified school still in Table 1 was certified after it. The `Student visa sponsor` and `Visa basis` columns in `schools.csv` hold the result. Short courses on a tourist visa or visa waiver (up to 90 days) need no sponsorship; whether a school offers them isn't collected yet.
 
 ## Project structure
 

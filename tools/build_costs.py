@@ -38,6 +38,19 @@ FEES = {
     'max_hours': 28,       # legal limit per week during term (Immigration Services Agency)
 }
 
+# at home (athome.co.jp) rent averages by ward, from listings of the last 3 months, read 9 Dec 2026.
+# Yen a month for a ワンルーム and a 1K. Page: https://www.athome.co.jp/chintai/souba/tokyo/<slug>/
+WARD_RENT = {
+    '新宿区': ('shinjuku-city', 99600, 117300), '豊島区': ('toshima-city', 88200, 97800),
+    '港区': ('minato-city', 142000, 134600), '墨田区': ('sumida-city', 113100, 118200),
+    '中野区': ('nakano-city', 77200, 91400), '文京区': ('bunkyo-city', 102900, 110500),
+    '千代田区': ('chiyoda-city', 138800, 139600), '中央区': ('chuo-city', 136000, 133100),
+    '台東区': ('taito-city', 123900, 128900), '江東区': ('koto-city', 112800, 121400),
+    '目黒区': ('meguro-city', 99300, 109800), '世田谷区': ('setagaya-city', 80700, 91700),
+    '杉並区': ('suginami-city', 73200, 83500),
+}
+RENT_READ = '2026年12月'
+
 N = lambda s: re.sub(r'\s', '', unicodedata.normalize('NFKC', s or ''))
 
 
@@ -66,7 +79,9 @@ def main():
         stale = bool(g(x, 'Notes / data flags') and 'Stale' in g(x, 'Notes / data flags'))
         e, t2, c2, c15 = (g(x, '2-yr course: entry fee (¥)'), g(x, '2-yr course: tuition (¥)'),
                          g(x, '2-yr course: total 1st payment incl. other fees (¥)'), g(x, '1.5-yr course total (¥)'))
-        schools[sid] = {'e': e, 't2': t2, 'c2': c2, 'c15': c15, 'dorm': yen_range(g(x, 'Dorm (monthly, per page)')),
+        ward = g(x, 'Ward')
+        if ward not in WARD_RENT: raise SystemExit('No rent for ward ' + str(ward))
+        schools[sid] = {'ward': ward, 'e': e, 't2': t2, 'c2': c2, 'c15': c15, 'dorm': yen_range(g(x, 'Dorm (monthly, per page)')),
                         'src': g(x, 'Source: Nisshinkyo page'), 'upd': g(x, 'Page last updated (per page)'), 'stale': stale}
         schools[sid] = {k: v for k, v in schools[sid].items() if v not in (None, False)}
         if not stale:
@@ -75,7 +90,9 @@ def main():
     med = {'c2': statistics.median(c2s), 't2': statistics.median(t2s), 'c15': statistics.median(c15s),
            'e': statistics.median(entries), 'n': len(c2s)}
     data = {'schools': dict(sorted(schools.items())), 'median': med, 'living': LIVING, 'rent': RENT,
-            'wage': WAGE, 'fees': FEES}
+            'wage': WAGE, 'fees': FEES,
+            'wards': {k: {'one': v[1], 'k1': v[2], 'src': 'https://www.athome.co.jp/chintai/souba/tokyo/' + v[0] + '/'}
+                      for k, v in WARD_RENT.items()}, 'rent_read': RENT_READ}
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('/* Cost calculator data. Built by tools/build_costs.py; edit that script, not this file. */\n')
         f.write('window.COSTS=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')

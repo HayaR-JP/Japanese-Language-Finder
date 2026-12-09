@@ -143,34 +143,8 @@ select.fsel{width:100%;height:44px;border:1.5px solid var(--rule);border-radius:
 .leaflet-popup-content h3{margin:0;font-size:16px}
 .leaflet-popup-content .btn{height:36px;font-size:14px;margin-top:8px}
 .pop-acts{display:flex;gap:6px;flex-wrap:wrap}
-.calc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:4px 18px}
-.calc .row{display:grid;gap:4px;margin-top:12px}
-.calc label,.calc .lab2,.rvf .lab2{font-weight:600;font-size:14px}
-.calc select,.calc input[type=number]{border:1.5px solid var(--rule);border-radius:10px;padding:0 10px;height:44px;font-size:16px;background:var(--card);width:100%}
-.calc input[type=range]{width:100%;accent-color:var(--ver);height:32px}
-.calc [hidden]{display:none}
-.calc .clive{display:flex;justify-content:flex-start;gap:10px;align-items:center;margin-top:16px;font-size:15px;font-weight:600;text-align:left}
-.calc .clive input{width:20px;height:20px;flex:none;margin:0;accent-color:var(--ver)}
-.calc .hint{font-size:13px;color:var(--mut);margin:0}
-.calc .seg{display:flex}.calc .seg button{flex:1;height:40px;padding:0 8px;font-size:14px}
-.cres{margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
-.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px}
-.big>div{background:var(--pale);border-radius:12px;padding:10px 14px}
-.big .k{font-size:13px;color:var(--mut)}
-.big .v{font-family:"Zen Kaku Gothic New",Inter,sans-serif;font-size:26px;font-weight:700;line-height:1.2}
-.big .main{background:var(--strip);color:#fff}.big .main .k{color:rgba(255,255,255,.8)}
-.stack{display:flex;height:16px;border-radius:6px;overflow:hidden;margin:8px 0 6px}
-.stack i{display:block;height:100%}
-.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
-.keys span{display:inline-flex;align-items:center;gap:5px}.keys b{display:inline-block;width:10px;height:10px;border-radius:2px}
-table.ct{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
-.ct td{padding:6px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
-.ct td:last-child{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-.ct tr.sum td{font-weight:700;border-bottom:0}
-.ct .src{display:block;font-size:12px;color:var(--mut);font-weight:400}
-.calc h3{margin:18px 0 0;font-size:17px}
+.rvf .lab2{font-weight:600;font-size:14px}
 .ph{display:none}@media(max-width:759px){.ph{display:inline-block}}
-.srcs{font-size:13px;color:var(--mut);padding-left:1.2em}.srcs li{margin:4px 0}
 #stn{padding:12px 16px 16px;border-top:1px solid var(--rule);margin-top:10px}
 #stn h3{margin:0;font-size:20px}
 .top5{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
@@ -230,7 +204,6 @@ form .hint{font-size:13px;color:var(--mut);margin:0}
     <input id="q" type="search" data-t-placeholder="q_ph" data-t-aria-label="q_aria" placeholder="Search school name or prefecture" aria-label="Search">
     <button class="btn ind" id="fbtn" type="button">Filters</button>
     <button class="btn" id="q2029" type="button" aria-pressed="false">Certified for 2029</button>
-    <button class="btn" type="button" id="calcbtn" data-t="calc_btn">Cost calculator</button>
     <button class="btn" type="button" id="mybtn">My list</button>
     <div class="seg vseg" role="group" aria-label="View" data-t-aria-label="view_aria"><button type="button" id="vlist" aria-pressed="true" data-t="list">List</button><button type="button" id="vmap" aria-pressed="false" data-t="map">Map</button></div>
   </div>
@@ -375,7 +348,18 @@ function textOk(s){if(!q)return true;const h=(s.name+' '+s.ename+' '+s.city+' '+
 function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)&&(!F.fav||fav.includes(s.id))&&(!F.goal||goalVal(F.goal,s.id)!=null)}
 let R=[],RP=[];
 const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
-const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
+const costText=c=>[c.c2?t('cost_2y',{x:yen(c.c2)}):'',c.c15?t('cost_15y',{x:yen(c.c15)}):''].filter(Boolean).join('<br>');
+// Rent near the school: at home average for its city or ward, else the median of the areas we have in its prefecture, else JASSO.
+const AREA_URL=slug=>'https://www.athome.co.jp/chintai/souba/'+slug+'/';
+function rentOf(s){const k=CO.sarea[s.id],a=k&&CO.areas[k];
+ if(a)return{k:'city',one:a[0],k1:a[1],url:AREA_URL(a[2]),where:k.split('|')[1]};
+ const p=CO.prent[s.pref];if(p)return{k:'pref',k1:p[0],n:p[1]};
+ return{k:'jasso',k1:CO.rent[rentReg(s.pref)]||CO.rent.national}}
+function rentText(s){const r=rentOf(s);
+ if(r.k==='city')return `${r.k1?t('rent_1k',{x:yen(r.k1)}):''}${r.k1&&r.one?' · ':''}${r.one?t('rent_one',{x:yen(r.one)}):''}<br><a class="sm" href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">${t('rent_src_city',{w:esc(r.where),d:esc(CO.rent_read)})}</a>`;
+ if(r.k==='pref')return `${t('rent_1k',{x:yen(r.k1)})}<br><span class="sm">${t('rent_src_pref',{p:esc(pName(s.pref)),n:r.n})}</span>`;
+ return `${yen(r.k1)}<br><span class="sm">${t('rent_src_jasso')}</span>`}
+const rentFact=s=>`<div><dt>${t('rent_near')}</dt><dd>${rentText(s)}</dd></div>`;
 function costFact(s){const c=csch(s.id);
  if(!c)return `<div><dt>${t('total_cost')}</dt><dd class="nc">${t('nc')}</dd></div>`;
  return `<div><dt>${t('total_cost')}</dt><dd>${costText(c)}<br><a class="sm" href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('cost_src')}</a></dd></div>`}
@@ -403,10 +387,11 @@ function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
   ${costFact(s)}
   <div><dt>${t('starts')}</dt><dd class="nc">${t('nc')}</dd></div>
   ${dormText(csch(s.id))?`<div><dt>${t('dorm')}</dt><dd>${dormText(csch(s.id))}</dd></div>`:`<div><dt>${t('dorm')}</dt><dd class="nc">${t('nc')}</dd></div>`}
+  ${rentFact(s)}
   <div><dt>${t('class_size')}</dt><dd class="nc">${t('nc')}</dd></div>
  </dl>${resFacts(s)}${linkRow(s)}</div>
  <div class="sign"><div class="jp">${esc(s.pref)}</div><div class="ro">${esc(s.en)}</div><div class="ln" style="background:${RCOL[s.reg]}">${esc(rName(s.reg))}</div></div>
- <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">${t('map')}</button><button class="btn" type="button" data-a="calc" data-id="${s.id}">${t('cost_btn')}</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('send_inq')}</button></div>
+ <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">${t('map')}</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('send_inq')}</button></div>
  </article>`}
 function renderFilters(){
  $('f-reg').innerHTML=[['all',t('all')],...Object.keys(REG).map(r=>[r,rName(r)])].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${F.reg===v}">${esc(l)}</button>`).join('');
@@ -466,7 +451,7 @@ function drawMap(){if(!M)return;
 function popup(s,prec){const c=csch(s.id),alt=sAlt(s);
  return `<h3>${esc(sName(s))}</h3>${alt?`<div class="sm">${esc(alt)}</div>`:''}<div>${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))}</div>
  <div class="sm">${t(prec==='town'?'loc_town':'loc_city')}</div>${c?`<div style="margin-top:4px"><b>${costText(c)}</b></div>`:''}
- <div class="pop-acts"><button class="btn" type="button" data-a="show" data-id="${s.id}">${t('show_list')}</button><button class="btn" type="button" data-a="calc" data-id="${s.id}">${t('cost_btn')}</button></div>`}
+ <div class="pop-acts"><button class="btn" type="button" data-a="show" data-id="${s.id}">${t('show_list')}</button></div>`}
 function syncLayers(){if(!M)return;const hi=M.getZoom()>=PIN_Z;
  if(hi){M.removeLayer(prefLayer);M.addLayer(pinLayer)}else{M.removeLayer(pinLayer);M.addLayer(prefLayer)}
  declutter();mapNote()}
@@ -491,8 +476,8 @@ function renderStn(){const e=$('stn');const c={};RP.forEach(s=>c[s.pref]=(c[s.pr
  if(F.pref!=='all'){const n=c[F.pref]||0,m=RP.filter(s=>s.pref===F.pref&&s.mx).length;
   e.innerHTML=`<h3><span class="jp">${F.pref}</span> ${EN[F.pref]}</h3><div class="sm">${esc(t('region_of',{r:rName(RG[F.pref])}))}</div>
   <p style="margin:8px 0 0">${t(q||F.mext||F.moj?'stn_line_f':'stn_line',{n:`<b>${fmt(n)}</b>`,m:fmt(m)})}</p>
-   <p class="sm" style="margin:6px 0 0">${t('rent_avg',{r:F.pref==='東京都'?pName(F.pref):rName(RG[F.pref]),x:yen(CO.rent[rentReg(F.pref)])})}</p>
-   <div class="bar" style="gap:4px 14px"><button class="link" type="button" data-a="calcp" data-p="${F.pref}">${t('calc_here')}</button><button class="link ph" type="button" id="seelist">${t('see_list')}</button><button class="link" type="button" id="clearpref">${t('show_all_prefs')}</button></div>`}
+   <p class="sm" style="margin:6px 0 0">${CO.prent[F.pref]?t('rent_pref_line',{p:esc(pName(F.pref)),x:yen(CO.prent[F.pref][0]),n:CO.prent[F.pref][1]}):t('rent_avg',{r:F.pref==='東京都'?pName(F.pref):rName(RG[F.pref]),x:yen(CO.rent[rentReg(F.pref)])})}</p>
+   <div class="bar" style="gap:4px 14px"><button class="link ph" type="button" id="seelist">${t('see_list')}</button><button class="link" type="button" id="clearpref">${t('show_all_prefs')}</button></div>`}
  else{const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5);const mx=top.length?top[0][1]:1;
   e.innerHTML=`<h3>${t('where')}</h3><ul class="top5">${top.map(([p,n])=>`<li><span>${esc(pName(p))}</span><div class="bar2" style="width:${n/mx*100}%"></div><b>${fmt(n)}</b></li>`).join('')}</ul><p class="sm" style="margin:8px 0 0">${t('tap_pref')}</p>`}}
 function renderTray(){const tr=$('tray');tr.classList.toggle('show',cmp.length>0);
@@ -515,7 +500,7 @@ function compare(){const L=cmp.map(i=>byId[i]);
  ${row(t('capacity'),s=>s.mx?t('students',{n:fmt(s.mx[1])}):'—')}
  ${row(t('course_type'),s=>s.mx?ctype(s):'—')}
  ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
- ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),s=>dormText(csch(s.id))||`<span class="sm">${t('nc')}</span>`)}
+ ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),s=>dormText(csch(s.id))||`<span class="sm">${t('nc')}</span>`)}${row(t('rent_near'),rentText)}
  ${L.some(s=>och(s.id))?[
   row(t('r_n1c'),s=>{const o=och(s.id);return o&&o.n1?`${n1Text(o)}<br><span class="sm">${t('r_n1p')}: ${n1p(o)}</span>`:'—'}),
   row(t('r_up'),s=>{const o=och(s.id);return o&&o.gr?pc(o.up,o.gr)+'%':'—'}),
@@ -640,73 +625,6 @@ function buildMail(s,f,ja){
  else lines.push(`【お問い合わせ内容（${JA_LANG[lang]||lang}）】`,f.message);
  lines.push('','どうぞよろしくお願いいたします。',f.name);
  return {subject:`【留学のお問い合わせ】${f.name}${f.country?`（${f.country}）`:''}`,body:lines.join('\n')}}
-// ---- cost calculator: school fees for the course + average rent near the school
-let CS={id:'',m:24,area:'新宿区',room:'k1'};
-try{const v=JSON.parse(localStorage.getItem('jsf.calc')||'null');if(v)CS={...CS,id:v.id||'',m:v.m||24,area:v.area||CS.area,room:v.room||'k1'};if(CS.id&&!byId[CS.id])CS.id='';if(!CO.wards[CS.area]&&!CO.rent[CS.area])CS.area='新宿区'}catch(e){}
-const WARD_EN={'新宿区':'Shinjuku','豊島区':'Toshima','港区':'Minato','墨田区':'Sumida','中野区':'Nakano','文京区':'Bunkyo','千代田区':'Chiyoda','中央区':'Chuo','台東区':'Taito','江東区':'Koto','目黒区':'Meguro','世田谷区':'Setagaya','杉並区':'Suginami'};
-const wName=w=>lang==='ja'||lang==='zh'?w:`${WARD_EN[w]} (${w})`;
-const areaName=a=>CO.wards[a]?wName(a):a==='Tokyo'?t('c_area_tokyo_other'):rName(a);
-// Default area for a school: its ward when we have it, else its region (JASSO).
-const areaFor=id=>{const c=csch(id),x=byId[id];return c&&c.ward&&CO.wards[c.ward]?c.ward:x?rentReg(x.pref)||'national':'新宿区'};
-function feesFor(id,m){const c=csch(id),md=CO.median,sc=(c2,t2)=>c2-t2+t2*m/24;
- if(c){if(m===24&&c.c2)return{v:c.c2,k:'school',first:c.c2-c.t2+c.t2/2};
-  if(m===18&&c.c15)return{v:c.c15,k:'school',first:c.c15*12/18};
-  if(c.c2&&c.t2)return{v:sc(c.c2,c.t2),k:'scaled',first:c.c2-c.t2+c.t2*Math.min(m,12)/24};
-  if(c.c15)return{v:c.c15*m/18,k:'scaled',first:c.c15*Math.min(m,12)/18}}
- const v=m===18?md.c15:sc(md.c2,md.t2);return{v,k:'typical',first:md.c2-md.t2+md.t2*Math.min(m,12)/24}}
-const lenLab=m=>t(m===12?'c_1y':m===18?'c_15y':'c_2y');
-// Type-to-search list for the calculator: every school, ones with real fees first. Rebuilt when the language changes.
-let CL=null;
-function calcLabels(){if(CL&&CL.lang===lang)return CL;const seen=new Set(),opts=[],toId={},byIdL={};
- const all=[...S].sort((a,b)=>(!!csch(b.id))-(!!csch(a.id))||coll.compare(sName(a),sName(b)));
- for(const x of all){let v=`${sName(x)} · ${pName(x.pref)}`;if(seen.has(v))v+=` · ${x.id}`;seen.add(v);opts.push([v,sAlt(x)]);toId[v]=x.id;byIdL[x.id]=v}
- return CL={lang,opts,toId,byId:byIdL}}
-function calcOpen(id,pref){
- if(id!==undefined){CS.id=id||'';if(id&&byId[id])CS.area=areaFor(id)}
- if(pref)CS.area=rentReg(pref)||'national';
- const wards=Object.keys(CO.wards),regs=Object.keys(CO.rent).filter(r=>r!=='national');
- openM(`<div class="mh"><h2>${t('calc_h')}</h2>${closeBtn()}</div>
- <p class="sm" style="margin:6px 0 0">${t('calc_intro2')}</p>
- <form class="calc" id="calcf" onsubmit="return false"><div class="grid">
- <div class="row"><label for="c-s">${t('c_school')}</label><input id="c-s" type="search" list="c-sl" autocomplete="off" placeholder="${esc(t('c_s_ph'))}" value="${esc(CS.id?calcLabels().byId[CS.id]||'':'')}">
-  <datalist id="c-sl">${calcLabels().opts.map(([v,alt])=>`<option value="${esc(v)}"${alt?` label="${esc(alt)}"`:''}></option>`).join('')}</datalist><p class="hint" id="c-sh"></p></div>
- <div class="row"><span class="lab2" id="c-ml">${t('c_len')}</span><div class="seg" role="group" aria-labelledby="c-ml">${[12,18,24].map(m=>`<button type="button" data-cm="${m}">${lenLab(m)}</button>`).join('')}</div></div>
- <div class="row"><label for="c-a">${t('c_area')}</label><select id="c-a"><optgroup label="${esc(t('c_area_wards'))}">${wards.map(w=>`<option value="${w}">${esc(wName(w))}</option>`).join('')}</optgroup><optgroup label="${esc(t('c_area_other'))}">${regs.map(r=>`<option value="${r}">${esc(areaName(r))}</option>`).join('')}<option value="national">${esc(t('c_area_national'))}</option></optgroup></select></div>
- <div class="row"><span class="lab2" id="c-rl">${t('c_room')}</span><div class="seg" role="group" aria-labelledby="c-rl" id="c-rooms"></div></div>
- </div></form><div class="cres" id="cres" aria-live="polite"></div>`);
- $('c-a').value=CS.area;
- $('calcf').addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
-  if(id==='c-s'){const L=calcLabels(),nv=v.trim()===''?'':L.toId[v];if(nv===undefined||nv===CS.id)return;
-   CS.id=nv;if(nv){CS.area=areaFor(nv);$('c-a').value=CS.area}}
-  else if(id==='c-a')CS.area=v;
-  calcUpdate()});
- calcUpdate()}
-function calcUpdate(){if(!$('calcf'))return;
- const m=CS.m,c=csch(CS.id),W=CO.wards[CS.area],fees=feesFor(CS.id,m);
- const dorm=c&&c.dorm;if(CS.room==='dorm'&&!dorm)CS.room='k1';if(!W&&CS.room==='one')CS.room='k1';
- try{localStorage.setItem('jsf.calc',JSON.stringify(CS))}catch(e){}
- const rooms=[...(W?[['one',t('c_one')],['k1',t('c_1k')]]:[['k1',t('c_apt_avg')]]),...(dorm?[['dorm',t('c_dorm_opt')]]:[])];
- $('c-rooms').innerHTML=rooms.map(([k,l])=>`<button type="button" data-cr="${k}" aria-pressed="${CS.room===k}">${l}</button>`).join('');
- document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.cm===m));
- $('c-sh').textContent=!CS.id?t('c_typical',{n:CO.median.n}):c?t('c_s_fees'):t('c_nofees',{s:sName(byId[CS.id])});
- const sname=c?sName(byId[CS.id]):'';
- let rent,rsrc;
- if(CS.room==='dorm'){rent=dorm[0];rsrc=`<a href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('c_rent_src_dorm',{s:esc(sname)})}</a>`+(dorm[0]!==dorm[1]?` · ${yen(dorm[0])}–${yen(dorm[1])}`:'')}
- else if(W){rent=CS.room==='one'?W.one:W.k1;rsrc=`<a href="${esc(safeUrl(W.src))}" target="_blank" rel="noopener">${t('c_rent_src_ward',{w:esc(wName(CS.area)),d:esc(CO.rent_read)})}</a>`}
- else{rent=CO.rent[CS.area]||CO.rent.national;rsrc=t('c_rent_src_jasso',{r:esc(CS.area==='national'?t('c_area_national'):areaName(CS.area))})}
- const rentT=rent*m,total=fees.v+rentT;
- const fsrc=fees.k==='typical'?t('c_from_typical')+(m===12?' · '+t('c_scaled'):''):`<a href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('c_from_school',{s:esc(sname),d:esc(c.upd)})}</a>`+(fees.k==='scaled'?' · '+t('c_scaled'):'');
- const tr=(l,v,src,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${l}${src?`<span class="src">${src}</span>`:''}</td><td>${v}</td></tr>`;
- $('cres').innerHTML=`<div class="big">
-  <div class="main"><div class="k">${t('c_total2',{m:lenLab(m)})}</div><div class="v">${yen(total)}</div><div class="k">${t('c_total2_note')}</div></div>
-  <div><div class="k">${t('c_per_month')}</div><div class="v">${yen(total/m)}</div><div class="k">${lenLab(m)}</div></div></div>
- <table class="ct"><tbody>
-  ${tr(t('c_fees')+' · '+lenLab(m),yen(fees.v),fsrc)}
-  ${tr(t('c_rent_course',{x:yen(rent),n:m}),yen(rentT),rsrc)}
-  ${tr(t('c_total2',{m:lenLab(m)}),yen(total),'','sum')}
- </tbody></table>
- <p class="sm" style="margin:10px 0 0">${t('c_not2')}</p>
- <h3>${t('c_src_h')}</h3><ul class="srcs"><li>${t('c_src_1',{n:CO.median.n})}</li><li>${t('c_src_rent',{d:esc(CO.rent_read)})}</li></ul>`}
 function relang(l){if(!I18N[l])return;lang=l;try{localStorage.setItem('jsf.lang',l)}catch(e){}
  const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.set('lang',l);history.replaceState(null,'',u)}
  closeM();applyStatic();renderFilters();render(1)}
@@ -736,7 +654,6 @@ document.addEventListener('click',e=>{const tg=e.target;
  if(tg.id==='showmore'){shown+=PAGE;return render(1)}
   if(tg.id==='clearpref'){F.pref='all';renderFilters();render();if(M&&M.getZoom()>=PIN_Z)M.flyTo([37.5,137.5],5,{duration:.6});return}
   if(tg.id==='seelist'){setView('list');return scrollTo({top:0})}
-  if(tg.id==='calcbtn')return calcOpen();
   if(tg.id==='mybtn')return myList();
   const gb=tg.closest('[data-goal]');if(gb){F.goal=F.goal===gb.dataset.goal?'':gb.dataset.goal;renderFilters();return render()}
   if(tg.id==='seenclr'){seen=[];saveMine();return myList()}
@@ -745,19 +662,16 @@ document.addEventListener('click',e=>{const tg=e.target;
  const rm=tg.closest('[data-rm]');if(rm){cmp=cmp.filter(i=>i!==rm.dataset.rm);return render(1)}
  if(tg.closest('[data-close]')||tg.id==='ov')return closeM();
   const st=tg.closest('[data-star]');if(st){const k=st.dataset.star,n=+st.dataset.n;rvStars[k]=rvStars[k]===n?0:n;document.querySelectorAll(`[data-star="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n<=rvStars[k]));return}
-  const sg=tg.closest('[data-cm],[data-cr]');if(sg&&$('calcf')){if(sg.dataset.cm)CS.m=+sg.dataset.cm;else CS.room=sg.dataset.cr;return calcUpdate()}
- const card=tg.closest('.card');if(card&&tg.closest('a,button'))markSeen(card.id.slice(2));
+   const card=tg.closest('.card');if(card&&tg.closest('a,button'))markSeen(card.id.slice(2));
  const a=tg.closest('[data-a]');if(!a)return;if(a.dataset.a==='exres')return $('explain').click();const id=a.dataset.id,s=byId[id]||{};
  if(a.dataset.a==='fav')return toggleFav(id);
  if(a.dataset.a==='rv')return reviewsOpen(id);
  if(a.dataset.a==='rvw')return reviewForm(id);
  if(a.dataset.a==='rvrules')return rulesOpen(a.dataset.back||'');
  if(a.dataset.a==='rvrep')return reportForm(id,a.dataset.rid);
- if(!card&&id&&['map','calc','inq','show'].includes(a.dataset.a)&&!a.closest('#mylist'))markSeen(id);
+ if(!card&&id&&['map','inq','show'].includes(a.dataset.a)&&!a.closest('#mylist'))markSeen(id);
  if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast(t('cmp_full'));return}else cmp.push(id);render(1);if(myOpen())myList()}
   else if(a.dataset.a==='map'){F.pref=s.pref;renderFilters();render(1);setView('map');if(innerWidth>=760)$('mapwrap').scrollIntoView({behavior:'smooth',block:'nearest'});focusSchool(id)}
-  else if(a.dataset.a==='calc')calcOpen(id);
-  else if(a.dataset.a==='calcp')calcOpen('',a.dataset.p);
   else if(a.dataset.a==='show'){if(a.closest('#mylist'))closeM();F.pref=s.pref;F.fav=false;q='';$('q').value='';renderFilters();render();const i=R.findIndex(x=>x.id===id);if(i>=shown){shown=i+1;render(1)}
    setView('list');const c=$('c-'+id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});c.setAttribute('tabindex','-1');c.focus({preventScroll:true})}}
  else if(a.dataset.a==='inq')inquiry(id)});

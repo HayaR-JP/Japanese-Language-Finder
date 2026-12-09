@@ -143,31 +143,8 @@ select.fsel{width:100%;height:44px;border:1.5px solid var(--rule);border-radius:
 .leaflet-popup-content h3{margin:0;font-size:16px}
 .leaflet-popup-content .btn{height:36px;font-size:14px;margin-top:8px}
 .pop-acts{display:flex;gap:6px;flex-wrap:wrap}
-.calc .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:4px 18px}
-.calc .row{display:grid;gap:4px;margin-top:12px}
-.calc label,.calc .lab2,.rvf .lab2{font-weight:600;font-size:14px}
-.calc select,.calc input[type=number]{border:1.5px solid var(--rule);border-radius:10px;padding:0 10px;height:44px;font-size:16px;background:var(--card);width:100%}
-.calc input[type=range]{width:100%;accent-color:var(--ver);height:32px}
-.calc .hint{font-size:13px;color:var(--mut);margin:0}
-.calc .seg{display:flex}.calc .seg button{flex:1;height:40px;padding:0 8px;font-size:14px}
-.cres{margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
-.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(12em,1fr));gap:10px}
-.big>div{background:var(--pale);border-radius:12px;padding:10px 14px}
-.big .k{font-size:13px;color:var(--mut)}
-.big .v{font-family:"Zen Kaku Gothic New",Inter,sans-serif;font-size:26px;font-weight:700;line-height:1.2}
-.big .main{background:var(--strip);color:#fff}.big .main .k{color:rgba(255,255,255,.8)}
-.stack{display:flex;height:16px;border-radius:6px;overflow:hidden;margin:8px 0 6px}
-.stack i{display:block;height:100%}
-.keys{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut)}
-.keys span{display:inline-flex;align-items:center;gap:5px}.keys b{display:inline-block;width:10px;height:10px;border-radius:2px}
-table.ct{border-collapse:collapse;width:100%;font-size:14px;margin-top:6px}
-.ct td{padding:6px 4px;border-bottom:1px solid var(--rule);vertical-align:top}
-.ct td:last-child{text-align:right;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums}
-.ct tr.sum td{font-weight:700;border-bottom:0}
-.ct .src{display:block;font-size:12px;color:var(--mut);font-weight:400}
-.calc h3{margin:18px 0 0;font-size:17px}
+.rvf .lab2{font-weight:600;font-size:14px}
 .ph{display:none}@media(max-width:759px){.ph{display:inline-block}}
-.srcs{font-size:13px;color:var(--mut);padding-left:1.2em}.srcs li{margin:4px 0}
 #stn{padding:12px 16px 16px;border-top:1px solid var(--rule);margin-top:10px}
 #stn h3{margin:0;font-size:20px}
 .top5{list-style:none;padding:0;margin:8px 0 0;font-size:14px}
@@ -228,7 +205,6 @@ form .hint{font-size:13px;color:var(--mut);margin:0}
     <button class="btn ind" id="fbtn" type="button">Filters</button>
     <button class="btn" id="qvisa" type="button" aria-pressed="false">Student visa</button>
     <button class="btn" id="q2029" type="button" aria-pressed="false">Certified for 2029</button>
-    <button class="btn" type="button" id="calcbtn" data-t="calc_btn">Cost calculator</button>
     <button class="btn" type="button" id="mybtn">My list</button>
     <div class="seg vseg" role="group" aria-label="View" data-t-aria-label="view_aria"><button type="button" id="vlist" aria-pressed="true" data-t="list">List</button><button type="button" id="vmap" aria-pressed="false" data-t="map">Map</button></div>
   </div>
@@ -376,7 +352,18 @@ function textOk(s){if(!q)return true;const h=(s.name+' '+s.ename+' '+s.city+' '+
 function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.visa||canVisa(s))&&(!F.mext||s.mx)&&(!F.moj||s.table===1)&&(!F.fav||fav.includes(s.id))&&(!F.goal||goalVal(F.goal,s.id)!=null)}
 let R=[],RP=[];
 const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
-const costText=c=>c.c2?t('cost_2y',{x:yen(c.c2)}):t('cost_15y',{x:yen(c.c15)});
+const costText=c=>[c.c2?t('cost_2y',{x:yen(c.c2)}):'',c.c15?t('cost_15y',{x:yen(c.c15)}):''].filter(Boolean).join('<br>');
+// Rent near the school: at home average for its city or ward, else the median of the areas we have in its prefecture, else JASSO.
+const AREA_URL=slug=>'https://www.athome.co.jp/chintai/souba/'+slug+'/';
+function rentOf(s){const k=CO.sarea[s.id],a=k&&CO.areas[k];
+ if(a)return{k:'city',one:a[0],k1:a[1],url:AREA_URL(a[2]),where:k.split('|')[1]};
+ const p=CO.prent[s.pref];if(p)return{k:'pref',k1:p[0],n:p[1]};
+ return{k:'jasso',k1:CO.rent[rentReg(s.pref)]||CO.rent.national}}
+function rentText(s){const r=rentOf(s);
+ if(r.k==='city')return `${r.k1?t('rent_1k',{x:yen(r.k1)}):''}${r.k1&&r.one?' · ':''}${r.one?t('rent_one',{x:yen(r.one)}):''}<br><a class="sm" href="${esc(safeUrl(r.url))}" target="_blank" rel="noopener">${t('rent_src_city',{w:esc(r.where),d:esc(CO.rent_read)})}</a>`;
+ if(r.k==='pref')return `${t('rent_1k',{x:yen(r.k1)})}<br><span class="sm">${t('rent_src_pref',{p:esc(pName(s.pref)),n:r.n})}</span>`;
+ return `${yen(r.k1)}<br><span class="sm">${t('rent_src_jasso')}</span>`}
+const rentFact=s=>`<div><dt>${t('rent_near')}</dt><dd>${rentText(s)}</dd></div>`;
 function costFact(s){const c=csch(s.id);
  if(!c)return `<div><dt>${t('total_cost')}</dt><dd class="nc">${t('nc')}</dd></div>`;
  return `<div><dt>${t('total_cost')}</dt><dd>${costText(c)}<br><a class="sm" href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${t('cost_src')}</a></dd></div>`}
@@ -404,10 +391,11 @@ function card(s){const on=cmp.includes(s.id),alt=sAlt(s);
   ${costFact(s)}
   <div><dt>${t('starts')}</dt><dd class="nc">${t('nc')}</dd></div>
   ${dormText(csch(s.id))?`<div><dt>${t('dorm')}</dt><dd>${dormText(csch(s.id))}</dd></div>`:`<div><dt>${t('dorm')}</dt><dd class="nc">${t('nc')}</dd></div>`}
+  ${rentFact(s)}
   <div><dt>${t('class_size')}</dt><dd class="nc">${t('nc')}</dd></div>
  </dl>${resFacts(s)}${linkRow(s)}</div>
  <div class="sign"><div class="jp">${esc(s.pref)}</div><div class="ro">${esc(s.en)}</div><div class="ln" style="background:${RCOL[s.reg]}">${esc(rName(s.reg))}</div></div>
- <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">${t('map')}</button><button class="btn" type="button" data-a="calc" data-id="${s.id}">${t('cost_btn')}</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('send_inq')}</button></div>
+ <div class="acts"><button class="btn" type="button" data-a="cmp" data-id="${s.id}" aria-pressed="${on}">${on?t('in_compare'):t('compare')}</button><button class="btn" type="button" data-a="map" data-id="${s.id}">${t('map')}</button><button class="btn pri" type="button" data-a="inq" data-id="${s.id}">${t('send_inq')}</button></div>
  </article>`}
 function renderFilters(){
  $('f-reg').innerHTML=[['all',t('all')],...Object.keys(REG).map(r=>[r,rName(r)])].map(([v,l])=>`<button type="button" class="chip" data-v="${v}" aria-pressed="${F.reg===v}">${esc(l)}</button>`).join('');
@@ -468,7 +456,7 @@ function drawMap(){if(!M)return;
 function popup(s,prec){const c=csch(s.id),alt=sAlt(s);
  return `<h3>${esc(sName(s))}</h3>${alt?`<div class="sm">${esc(alt)}</div>`:''}<div>${s.city?esc(s.city)+', ':''}${esc(pName(s.pref))}</div>
  <div class="sm">${t(prec==='town'?'loc_town':'loc_city')}</div>${c?`<div style="margin-top:4px"><b>${costText(c)}</b></div>`:''}
- <div class="pop-acts"><button class="btn" type="button" data-a="show" data-id="${s.id}">${t('show_list')}</button><button class="btn" type="button" data-a="calc" data-id="${s.id}">${t('cost_btn')}</button></div>`}
+ <div class="pop-acts"><button class="btn" type="button" data-a="show" data-id="${s.id}">${t('show_list')}</button></div>`}
 function syncLayers(){if(!M)return;const hi=M.getZoom()>=PIN_Z;
  if(hi){M.removeLayer(prefLayer);M.addLayer(pinLayer)}else{M.removeLayer(pinLayer);M.addLayer(prefLayer)}
  declutter();mapNote()}
@@ -493,8 +481,8 @@ function renderStn(){const e=$('stn');const c={};RP.forEach(s=>c[s.pref]=(c[s.pr
  if(F.pref!=='all'){const n=c[F.pref]||0,m=RP.filter(s=>s.pref===F.pref&&s.mx).length;
   e.innerHTML=`<h3><span class="jp">${F.pref}</span> ${EN[F.pref]}</h3><div class="sm">${esc(t('region_of',{r:rName(RG[F.pref])}))}</div>
   <p style="margin:8px 0 0">${t(q||F.visa||F.mext||F.moj?'stn_line_f':'stn_line',{n:`<b>${fmt(n)}</b>`,m:fmt(m)})}</p>
-   <p class="sm" style="margin:6px 0 0">${t('rent_avg',{r:F.pref==='東京都'?pName(F.pref):rName(RG[F.pref]),x:yen(CO.rent[rentReg(F.pref)])})}</p>
-   <div class="bar" style="gap:4px 14px"><button class="link" type="button" data-a="calcp" data-p="${F.pref}">${t('calc_here')}</button><button class="link ph" type="button" id="seelist">${t('see_list')}</button><button class="link" type="button" id="clearpref">${t('show_all_prefs')}</button></div>`}
+   <p class="sm" style="margin:6px 0 0">${CO.prent[F.pref]?t('rent_pref_line',{p:esc(pName(F.pref)),x:yen(CO.prent[F.pref][0]),n:CO.prent[F.pref][1]}):t('rent_avg',{r:F.pref==='東京都'?pName(F.pref):rName(RG[F.pref]),x:yen(CO.rent[rentReg(F.pref)])})}</p>
+   <div class="bar" style="gap:4px 14px"><button class="link ph" type="button" id="seelist">${t('see_list')}</button><button class="link" type="button" id="clearpref">${t('show_all_prefs')}</button></div>`}
  else{const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5);const mx=top.length?top[0][1]:1;
   e.innerHTML=`<h3>${t('where')}</h3><ul class="top5">${top.map(([p,n])=>`<li><span>${esc(pName(p))}</span><div class="bar2" style="width:${n/mx*100}%"></div><b>${fmt(n)}</b></li>`).join('')}</ul><p class="sm" style="margin:8px 0 0">${t('tap_pref')}</p>`}}
 function renderTray(){const tr=$('tray');tr.classList.toggle('show',cmp.length>0);
@@ -518,7 +506,7 @@ function compare(){const L=cmp.map(i=>byId[i]);
  ${row(t('capacity'),s=>s.mx?t('students',{n:fmt(s.mx[1])}):'—')}
  ${row(t('course_type'),s=>s.mx?ctype(s):'—')}
  ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
- ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),s=>dormText(csch(s.id))||`<span class="sm">${t('nc')}</span>`)}
+ ${row(t('total_cost'),s=>csch(s.id)?costText(csch(s.id)):`<span class="sm">${t('nc')}</span>`)}${row(t('r_intakes'),NC,1)}${row(t('dorm'),s=>dormText(csch(s.id))||`<span class="sm">${t('nc')}</span>`)}${row(t('rent_near'),rentText)}
  ${L.some(s=>och(s.id))?[
   row(t('r_n1c'),s=>{const o=och(s.id);return o&&o.n1?`${n1Text(o)}<br><span class="sm">${t('r_n1p')}: ${n1p(o)}</span>`:'—'}),
   row(t('r_up'),s=>{const o=och(s.id);return o&&o.gr?pc(o.up,o.gr)+'%':'—'}),
@@ -643,97 +631,6 @@ function buildMail(s,f,ja){
  else lines.push(`【お問い合わせ内容（${JA_LANG[lang]||lang}）】`,f.message);
  lines.push('','どうぞよろしくお願いいたします。',f.name);
  return {subject:`【留学のお問い合わせ】${f.name}${f.country?`（${f.country}）`:''}`,body:lines.join('\n')}}
-// ---- total cost calculator
-let CS={id:'',pref:'東京都',m:24,h:'dorm',rent:null,hrs:20,wage:null};
-try{const v=JSON.parse(localStorage.getItem('jsf.calc')||'null');if(v)CS={...CS,...v};if(CS.id&&!byId[CS.id])CS.id=''}catch(e){}
-const rentDef=()=>{const c=csch(CS.id);return CS.h==='dorm'&&c&&c.dorm?c.dorm[0]:(CO.rent[rentReg(CS.pref)]||CO.rent.national)};
-const wageDef=()=>CO.wage[CS.pref]||CO.wage['東京都'];
-function feesFor(id,m){const c=csch(id),md=CO.median,sc=(c2,t2)=>c2-t2+t2*m/24;
- if(c){if(m===24&&c.c2)return{v:c.c2,k:'school',first:c.c2-c.t2+c.t2/2};
-  if(m===18&&c.c15)return{v:c.c15,k:'school',first:c.c15*12/18};
-  if(c.c2&&c.t2)return{v:sc(c.c2,c.t2),k:'scaled',first:c.c2-c.t2+c.t2*Math.min(m,12)/24};
-  if(c.c15)return{v:c.c15*m/18,k:'scaled',first:c.c15*Math.min(m,12)/18}}
- const v=m===18?md.c15:sc(md.c2,md.t2);return{v,k:'typical',first:md.c2-md.t2+md.t2*Math.min(m,12)/24}}
-const lenLab=m=>t(m===12?'c_1y':m===18?'c_15y':'c_2y');
-// Type-to-search list for the calculator: every school, ones with real fees first. Rebuilt when the language changes.
-let CL=null;
-function calcLabels(){if(CL&&CL.lang===lang)return CL;const seen=new Set(),opts=[],toId={},byIdL={};
- const all=[...S].sort((a,b)=>(!!csch(b.id))-(!!csch(a.id))||coll.compare(sName(a),sName(b)));
- for(const x of all){let v=`${sName(x)} · ${pName(x.pref)}`;if(seen.has(v))v+=` · ${x.id}`;seen.add(v);opts.push([v,sAlt(x)]);toId[v]=x.id;byIdL[x.id]=v}
- return CL={lang,opts,toId,byId:byIdL}}
-function calcOpen(id,pref){
- if(id!==undefined){CS.id=id||'';CS.rent=null;if(id&&byId[id]){CS.pref=byId[id].pref;CS.wage=null}}
- if(pref){CS.pref=pref;CS.wage=null;CS.rent=null}
- const prefs=Object.values(REG).flat();
- openM(`<div class="mh"><h2>${t('calc_h')}</h2>${closeBtn()}</div>
- <p class="sm" style="margin:6px 0 0">${t('calc_intro')}</p>
- <form class="calc" id="calcf" onsubmit="return false"><div class="grid">
- <div class="row"><label for="c-s">${t('c_school')}</label><input id="c-s" type="search" list="c-sl" autocomplete="off" placeholder="${esc(t('c_s_ph'))}" value="${esc(CS.id?calcLabels().byId[CS.id]||'':'')}">
-  <datalist id="c-sl">${calcLabels().opts.map(([v,alt])=>`<option value="${esc(v)}"${alt?` label="${esc(alt)}"`:''}></option>`).join('')}</datalist><p class="hint" id="c-sh"></p></div>
- <div class="row"><label for="c-p">${t('c_where')}</label><select id="c-p">${prefs.map(p=>`<option value="${p}">${esc(pName(p))}</option>`).join('')}</select></div>
- <div class="row"><span class="lab2" id="c-ml">${t('c_len')}</span><div class="seg" role="group" aria-labelledby="c-ml">${[12,18,24].map(m=>`<button type="button" data-cm="${m}">${lenLab(m)}</button>`).join('')}</div></div>
- <div class="row"><span class="lab2" id="c-hl">${t('c_housing')}</span><div class="seg" role="group" aria-labelledby="c-hl"><button type="button" data-ch="dorm">${t('c_dorm_opt')}</button><button type="button" data-ch="apt">${t('c_apt_opt')}</button></div></div>
- <div class="row"><label for="c-r">${t('c_rent')}</label><input id="c-r" type="number" inputmode="numeric" min="0" step="1000"><p class="hint" id="c-rh"></p></div>
- <div class="row"><label for="c-h">${t('c_work')}: <span id="c-ho"></span></label><input id="c-h" type="range" min="0" max="${CO.fees.max_hours}" step="1"><p class="hint">${t('c_hours_note')}</p></div>
- <div class="row"><label for="c-w">${t('c_wage')}</label><input id="c-w" type="number" inputmode="numeric" min="0" step="10"><p class="hint" id="c-wh"></p></div>
- </div></form><div class="cres" id="cres" aria-live="polite"></div>`);
- $('c-p').value=CS.pref;$('c-h').value=CS.hrs;
- const f=$('calcf');
- f.addEventListener('input',e=>{const id=e.target.id,v=e.target.value;
-  if(id==='c-s'){const L=calcLabels(),nv=v.trim()===''?'':L.toId[v];if(nv===undefined||nv===CS.id)return;
-   CS.id=nv;CS.rent=null;if(nv&&byId[nv]){CS.pref=byId[nv].pref;$('c-p').value=CS.pref;CS.wage=null}}
-  else if(id==='c-p'){CS.pref=v;CS.rent=null;CS.wage=null}
-  else if(id==='c-r')CS.rent=v===''?null:Math.max(0,+v);
-  else if(id==='c-w')CS.wage=v===''?null:Math.max(0,+v);
-  else if(id==='c-h')CS.hrs=+v;
-  calcUpdate(id!=='c-r'&&id!=='c-w')});
- calcUpdate(1)}
-function calcUpdate(syncInputs){if(!$('calcf'))return;
- try{localStorage.setItem('jsf.calc',JSON.stringify(CS))}catch(e){}
- const m=CS.m,rent=CS.rent??rentDef(),wage=CS.wage??wageDef(),Lv=CO.living,fe=CO.fees,c=csch(CS.id);
- document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.cm===m));
- document.querySelectorAll('[data-ch]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.ch===CS.h));
- if(syncInputs){if(CS.rent==null)$('c-r').value=rent;if(CS.wage==null)$('c-w').value=wage}
- $('c-ho').textContent=t('c_hours',{n:CS.hrs});
- $('c-sh').textContent=!CS.id?t('c_typical',{n:CO.median.n}):csch(CS.id)?t('c_s_fees'):t('c_nofees',{s:sName(byId[CS.id])});
- const reg=CS.pref==='東京都'?pName(CS.pref):rName(RG[CS.pref]);
- $('c-rh').textContent=CS.h==='dorm'&&c&&c.dorm?t('c_rent_dorm',{x:c.dorm[0]===c.dorm[1]?yen(c.dorm[0]):yen(c.dorm[0])+'–'+yen(c.dorm[1])}):t('c_rent_avg',{r:reg,x:yen(CO.rent[rentReg(CS.pref)])});
- $('c-wh').textContent=t('c_wage_hint',{p:pName(CS.pref),x:yen(wageDef())});
- const live=[['c_rent_l',rent],['c_food',Lv.food],['c_util',Lv.util],['c_trans',Lv.trans],['c_ins',Lv.ins],['c_other',Lv.other]];
- const liveM=live.reduce((a,x)=>a+x[1],0);
- const fees=feesFor(CS.id,m);
- const movein=CS.h==='dorm'?fe.dorm_in:rent*fe.apt_months+fe.setup,visa=m>15?fe.visa_ext:0;
- const workM=Math.round(CS.hrs*wage*52/12),work=workM*(m-1);
- const total=fees.v+fe.app+movein+visa+liveM*m,net=Math.max(0,total-work);
- const upfront=fees.first+fe.app+movein+liveM*3;
- const est=`<span class="src">${t('c_est')}</span>`,jas='<span class="src">JASSO</span>';
- const sname=c?sName(byId[CS.id]):'';
- const fsrc=fees.k==='typical'?t('c_from_typical')+(m===12?' · '+t('c_scaled'):''):t('c_from_school',{s:esc(sname),d:esc(c.upd)})+(fees.k==='scaled'?' · '+t('c_scaled'):'');
- const parts=[['c_fees',fees.v,'var(--ver)'],['c_housing_l',rent*m+movein,'var(--ind)'],['c_otherliving_l',(liveM-rent)*m,'var(--ok)'],['c_once_l',fe.app+visa,'var(--mid)']];
- const ptot=parts.reduce((a,x)=>a+x[1],0);
- const tr=(l,v,src,cls)=>`<tr${cls?` class="${cls}"`:''}><td>${l}${src||''}</td><td>${v}</td></tr>`;
- $('cres').innerHTML=`<div class="big">
-  <div><div class="k">${t('c_total',{m:lenLab(m)})}</div><div class="v">${yen(total)}</div><div class="k">${t('c_before_work')}</div></div>
-  <div><div class="k">${t('c_income')}</div><div class="v">−${yen(work)}</div><div class="k">${t('c_hours',{n:CS.hrs})} × ${yen(wage)}</div></div>
-  <div class="main"><div class="k">${t('c_net')}</div><div class="v">${yen(net)}</div><div class="k">${lenLab(m)}</div></div></div>
- <div class="big" style="margin-top:10px"><div><div class="k">${t('c_upfront')}</div><div class="v">${yen(upfront)}</div><div class="k">${t('c_upfront_note')}</div></div></div>
- <h3>${t('c_split')}</h3>
- <div class="stack" role="img" aria-label="${esc(parts.map(p=>t(p[0])+' '+yen(p[1])).join(', '))}">${parts.map(p=>`<i style="width:${p[1]/ptot*100}%;background:${p[2]}"></i>`).join('')}</div>
- <div class="keys">${parts.map(p=>`<span><b style="background:${p[2]}"></b>${t(p[0])} ${yen(p[1])}</span>`).join('')}</div>
- <h3>${t('c_monthly')}</h3><table class="ct"><tbody>
-  ${live.map(([k,v],i)=>tr(t(k),yen(v),i===0?`<span class="src">${CS.rent!=null?'':CS.h==='dorm'&&c&&c.dorm?esc(sname):'JASSO'}</span>`:jas)).join('')}
-  ${tr(t('c_living'),yen(liveM),'','sum')}
-  ${tr(t('c_fees_m'),yen(fees.v/m),`<span class="src">${fsrc}</span>`)}
-  ${tr(t('c_work_m'),'−'+yen(workM),`<span class="src">${t('c_hours',{n:CS.hrs})} × ${yen(wage)}</span>`)}
-  ${tr(t('c_net_m'),yen(liveM+fees.v/m-workM),'','sum')}
- </tbody></table>
- <h3>${t('c_once')}</h3><table class="ct"><tbody>
-  ${tr(t('c_fees')+' · '+lenLab(m),yen(fees.v),`<span class="src">${fees.k==='typical'?fsrc:`<a href="${esc(safeUrl(c.src))}" target="_blank" rel="noopener">${fsrc}</a>`}</span>`)}
-  ${tr(t('c_app'),yen(fe.app),est)}
-  ${tr(t(CS.h==='dorm'?'c_movein_dorm':'c_movein_apt'),yen(movein),est)}
-  ${visa?tr(t('c_visa'),yen(visa),'<span class="src">ISA</span>'):''}
- </tbody></table>
- <h3>${t('c_src_h')}</h3><ul class="srcs">${['c_src_1','c_src_2','c_src_3','c_src_4','c_src_5'].map(k=>`<li>${t(k,{n:CO.median.n})}</li>`).join('')}<li>${t('c_not')}</li></ul>`}
 function relang(l){if(!I18N[l])return;lang=l;try{localStorage.setItem('jsf.lang',l)}catch(e){}
  const u=new URL(location.href);if(u.searchParams.has('lang')){u.searchParams.set('lang',l);history.replaceState(null,'',u)}
  closeM();applyStatic();renderFilters();render(1)}
@@ -766,7 +663,6 @@ document.addEventListener('click',e=>{const tg=e.target;
  if(tg.id==='showmore'){shown+=PAGE;return render(1)}
   if(tg.id==='clearpref'){F.pref='all';renderFilters();render();if(M&&M.getZoom()>=PIN_Z)M.flyTo([37.5,137.5],5,{duration:.6});return}
   if(tg.id==='seelist'){setView('list');return scrollTo({top:0})}
-  if(tg.id==='calcbtn')return calcOpen();
   if(tg.id==='mybtn')return myList();
   const gb=tg.closest('[data-goal]');if(gb){F.goal=F.goal===gb.dataset.goal?'':gb.dataset.goal;renderFilters();return render()}
   if(tg.id==='seenclr'){seen=[];saveMine();return myList()}
@@ -775,19 +671,16 @@ document.addEventListener('click',e=>{const tg=e.target;
  const rm=tg.closest('[data-rm]');if(rm){cmp=cmp.filter(i=>i!==rm.dataset.rm);return render(1)}
  if(tg.closest('[data-close]')||tg.id==='ov')return closeM();
   const st=tg.closest('[data-star]');if(st){const k=st.dataset.star,n=+st.dataset.n;rvStars[k]=rvStars[k]===n?0:n;document.querySelectorAll(`[data-star="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',+b.dataset.n<=rvStars[k]));return}
-  const sg=tg.closest('[data-cm],[data-ch]');if(sg&&$('calcf')){if(sg.dataset.cm)CS.m=+sg.dataset.cm;else{CS.h=sg.dataset.ch;CS.rent=null}return calcUpdate(1)}
- const card=tg.closest('.card');if(card&&tg.closest('a,button'))markSeen(card.id.slice(2));
+   const card=tg.closest('.card');if(card&&tg.closest('a,button'))markSeen(card.id.slice(2));
  const a=tg.closest('[data-a]');if(!a)return;if(a.dataset.a==='exres')return $('explain').click();const id=a.dataset.id,s=byId[id]||{};
  if(a.dataset.a==='fav')return toggleFav(id);
  if(a.dataset.a==='rv')return reviewsOpen(id);
  if(a.dataset.a==='rvw')return reviewForm(id);
  if(a.dataset.a==='rvrules')return rulesOpen(a.dataset.back||'');
  if(a.dataset.a==='rvrep')return reportForm(id,a.dataset.rid);
- if(!card&&id&&['map','calc','inq','show'].includes(a.dataset.a)&&!a.closest('#mylist'))markSeen(id);
+ if(!card&&id&&['map','inq','show'].includes(a.dataset.a)&&!a.closest('#mylist'))markSeen(id);
  if(a.dataset.a==='cmp'){if(cmp.includes(id))cmp=cmp.filter(i=>i!==id);else if(cmp.length>=3){toast(t('cmp_full'));return}else cmp.push(id);render(1);if(myOpen())myList()}
   else if(a.dataset.a==='map'){F.pref=s.pref;renderFilters();render(1);setView('map');if(innerWidth>=760)$('mapwrap').scrollIntoView({behavior:'smooth',block:'nearest'});focusSchool(id)}
-  else if(a.dataset.a==='calc')calcOpen(id);
-  else if(a.dataset.a==='calcp')calcOpen('',a.dataset.p);
   else if(a.dataset.a==='show'){if(a.closest('#mylist'))closeM();F.pref=s.pref;F.fav=false;q='';$('q').value='';renderFilters();render();const i=R.findIndex(x=>x.id===id);if(i>=shown){shown=i+1;render(1)}
    setView('list');const c=$('c-'+id);if(c){c.scrollIntoView({behavior:'smooth',block:'center'});c.setAttribute('tabindex','-1');c.focus({preventScroll:true})}}
  else if(a.dataset.a==='inq')inquiry(id)});

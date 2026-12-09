@@ -38,6 +38,12 @@ FEES = {
     'max_hours': 28,       # legal limit per week during term (Immigration Services Agency)
 }
 
+# at home (athome.co.jp) rent averages by city or ward, from its listings of the last 3 months, read Dec 2026.
+# docs/data/athome-rent.tsv: prefecture, city/ward (as in schools.csv), page slug, studio (万円), 1K (万円); '-' = not shown.
+# Page: https://www.athome.co.jp/chintai/souba/<slug>/
+RENT_TSV = os.path.join(ROOT, 'docs', 'data', 'athome-rent.tsv')
+RENT_READ = '2026年12月'
+
 N = lambda s: re.sub(r'\s', '', unicodedata.normalize('NFKC', s or ''))
 
 
@@ -50,8 +56,10 @@ def yen_range(s):
 
 
 def main():
-    ids = {}
+    ids, city_of, pref_of, tokyo_ward = {}, {}, {}, {}
     for r in csv.DictReader(open(CSV, encoding='utf-8-sig')):
+        pref_of[r['ID']] = r['Prefecture (Japanese)']
+        if r['City / ward']: city_of[r['ID']] = r['City / ward']
         if r['Prefecture (Japanese)'] == '東京都': ids[N(r['School name (Japanese)'])] = r['ID']
     ws = openpyxl.load_workbook(XLSX, data_only=True)['Schools']
     rows = list(ws.iter_rows(values_only=True))
@@ -66,6 +74,7 @@ def main():
         stale = bool(g(x, 'Notes / data flags') and 'Stale' in g(x, 'Notes / data flags'))
         e, t2, c2, c15 = (g(x, '2-yr course: entry fee (¥)'), g(x, '2-yr course: tuition (¥)'),
                          g(x, '2-yr course: total 1st payment incl. other fees (¥)'), g(x, '1.5-yr course total (¥)'))
+        tokyo_ward[sid] = g(x, 'Ward')
         schools[sid] = {'e': e, 't2': t2, 'c2': c2, 'c15': c15, 'dorm': yen_range(g(x, 'Dorm (monthly, per page)')),
                         'src': g(x, 'Source: Nisshinkyo page'), 'upd': g(x, 'Page last updated (per page)'), 'stale': stale}
         schools[sid] = {k: v for k, v in schools[sid].items() if v not in (None, False)}
@@ -74,12 +83,27 @@ def main():
             if c15: c15s.append(c15)
     med = {'c2': statistics.median(c2s), 't2': statistics.median(t2s), 'c15': statistics.median(c15s),
            'e': statistics.median(entries), 'n': len(c2s)}
+    man = lambda v: None if v == '-' else round(float(v) * 10000)
+    areas = {}
+    for line in open(RENT_TSV, encoding='utf-8'):
+        if not line.strip() or line.startswith('#'): continue
+        pref, city, slug, one, k1 = line.rstrip('\n').split('\t')
+        if man(k1) is None and man(one) is None: continue
+        areas[pref + '|' + city] = [man(one), man(k1), slug]
+    city_of.update(tokyo_ward)
+    sarea = {sid: pref_of[sid] + '|' + c for sid, c in sorted(city_of.items()) if pref_of[sid] + '|' + c in areas}
+    # Per prefecture: median 1K over the areas we have there (used when a school's city isn't known).
+    by_pref = {}
+    for k, v in areas.items():
+        if v[1]: by_pref.setdefault(k.split('|')[0], []).append(v[1])
+    prent = {p: [round(statistics.median(v), -2), len(v)] for p, v in by_pref.items()}
     data = {'schools': dict(sorted(schools.items())), 'median': med, 'living': LIVING, 'rent': RENT,
-            'wage': WAGE, 'fees': FEES}
+            'wage': WAGE, 'fees': FEES,
+            'areas': areas, 'sarea': sarea, 'prent': prent, 'rent_read': RENT_READ}
     with open(OUT, 'w', encoding='utf-8') as f:
         f.write('/* Cost calculator data. Built by tools/build_costs.py; edit that script, not this file. */\n')
         f.write('window.COSTS=' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
-    print(len(schools), 'schools with fees; median', med)
+    print(len(schools), 'schools with fees; median', med, '|', len(areas), 'rent areas,', len(sarea), 'schools with a city rent')
 
 
 if __name__ == '__main__':

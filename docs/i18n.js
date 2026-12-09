@@ -68,7 +68,7 @@ window.I18N = {
   "certified": "Certified",
   "website": "Website",
   "open_site": "Open site",
-  "total_cost": "Total cost",
+  "total_cost": "School fees",
   "starts": "Starts",
   "dorm": "Dorm",
   "class_size": "Class size",
@@ -369,7 +369,14 @@ window.I18N = {
   "err_bot": "The bot check didn't pass. Please try again.",
   "err_generic": "Something went wrong. Please try again.",
   "c_s_ph": "Type a school name (Japanese or English)",
-  "c_s_fees": "Using this school's own fees."
+  "c_s_fees": "Using this school's own fees.",
+  "rent_near": "Rent nearby",
+  "rent_1k": "1K {x}/month",
+  "rent_one": "studio {x}",
+  "rent_src_city": "Average in {w} on at home ({d})",
+  "rent_src_pref": "Typical 1K in {p}: median of {n} areas on at home",
+  "rent_src_jasso": "Student average for the region (JASSO survey)",
+  "rent_pref_line": "Typical 1K rent in {p}: {x} a month (median of {n} areas on the real-estate site at home)."
 },
 "ja": {
   "_name": "日本語",
@@ -438,7 +445,7 @@ window.I18N = {
   "certified": "認定日",
   "website": "ウェブサイト",
   "open_site": "サイトを開く",
-  "total_cost": "総費用",
+  "total_cost": "学費",
   "starts": "入学時期",
   "dorm": "寮",
   "class_size": "クラス人数",
@@ -739,7 +746,14 @@ window.I18N = {
   "err_bot": "ボット確認に失敗しました。もう一度お試しください。",
   "err_generic": "問題が発生しました。もう一度お試しください。",
   "c_s_ph": "学校名を入力（日本語・英語）",
-  "c_s_fees": "この学校の学費を使っています。"
+  "c_s_fees": "この学校の学費を使っています。",
+  "rent_near": "周辺の家賃",
+  "rent_1k": "1K 月{x}",
+  "rent_one": "ワンルーム {x}",
+  "rent_src_city": "アットホーム掲載の{w}の相場（{d}）",
+  "rent_src_pref": "{p}の1K相場：アットホーム掲載{n}地域の中央値",
+  "rent_src_jasso": "地域の留学生平均（JASSO調査）",
+  "rent_pref_line": "{p}の1K家賃の目安：月{x}（不動産サイト「アットホーム」掲載{n}地域の中央値）。"
 },
 "ne": {
   "_name": "नेपाली",
@@ -808,7 +822,7 @@ window.I18N = {
   "certified": "प्रमाणित मिति",
   "website": "वेबसाइट",
   "open_site": "साइट खोल्नुहोस्",
-  "total_cost": "कुल खर्च",
+  "total_cost": "स्कूल शुल्क",
   "starts": "सुरु हुने समय",
   "dorm": "छात्रावास",
   "class_size": "कक्षाको आकार",
@@ -1109,7 +1123,14 @@ window.I18N = {
   "err_bot": "बोट जाँच पास भएन। फेरि प्रयास गर्नुहोस्।",
   "err_generic": "केही गडबड भयो। फेरि प्रयास गर्नुहोस्।",
   "c_s_ph": "विद्यालयको नाम टाइप गर्नुहोस् (जापानी वा अङ्ग्रेजी)",
-  "c_s_fees": "यस विद्यालयकै शुल्क प्रयोग गरिँदैछ।"
+  "c_s_fees": "यस विद्यालयकै शुल्क प्रयोग गरिँदैछ।",
+  "rent_near": "नजिकको घरभाडा",
+  "rent_1k": "1K महिनाको {x}",
+  "rent_one": "एउटा कोठा {x}",
+  "rent_src_city": "at home मा {w} को औसत ({d})",
+  "rent_src_pref": "{p} मा सामान्य 1K: at home का {n} क्षेत्रको मध्यिका",
+  "rent_src_jasso": "क्षेत्रको विद्यार्थी औसत (JASSO सर्वेक्षण)",
+  "rent_pref_line": "{p} मा सामान्य 1K भाडा: महिनाको {x} (घरजग्गा साइट at home का {n} क्षेत्रको मध्यिका)।"
 },
 "zh": {
   "_name": "中文（简体）",
@@ -1178,7 +1199,7 @@ window.I18N = {
   "certified": "认定日期",
   "website": "网站",
   "open_site": "打开网站",
-  "total_cost": "总费用",
+  "total_cost": "学费",
   "starts": "入学时间",
   "dorm": "宿舍",
   "class_size": "班级人数",
@@ -1479,7 +1500,14 @@ window.I18N = {
   "err_bot": "人机验证未通过，请重试。",
   "err_generic": "出现问题，请重试。",
   "c_s_ph": "输入学校名称（日文或英文）",
-  "c_s_fees": "正在使用该校自己的学费。"
+  "c_s_fees": "正在使用该校自己的学费。",
+  "rent_near": "周边房租",
+  "rent_1k": "1K 每月{x}",
+  "rent_one": "单间 {x}",
+  "rent_src_city": "at home网站{w}平均（{d}）",
+  "rent_src_pref": "{p}典型1K：at home上{n}个地区的中位数",
+  "rent_src_jasso": "该地区留学生平均（JASSO调查）",
+  "rent_pref_line": "{p}典型1K房租：每月{x}（房产网站at home上{n}个地区的中位数）。"
 },
 "vi": {
   "_name": "Tiếng Việt",
@@ -1548,7 +1576,7 @@ window.I18N = {
   "certified": "Ngày chứng nhận",
   "website": "Trang web",
   "open_site": "Mở trang web",
-  "total_cost": "Tổng chi phí",
+  "total_cost": "Học phí",
   "starts": "Kỳ nhập học",
   "dorm": "Ký túc xá",
   "class_size": "Sĩ số lớp",
@@ -1849,7 +1877,14 @@ window.I18N = {
   "err_bot": "Kiểm tra chống bot không thành công. Vui lòng thử lại.",
   "err_generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
   "c_s_ph": "Gõ tên trường (tiếng Nhật hoặc tiếng Anh)",
-  "c_s_fees": "Đang dùng học phí của chính trường này."
+  "c_s_fees": "Đang dùng học phí của chính trường này.",
+  "rent_near": "Tiền nhà gần trường",
+  "rent_1k": "1K {x}/tháng",
+  "rent_one": "phòng đơn {x}",
+  "rent_src_city": "Trung bình ở {w} trên at home ({d})",
+  "rent_src_pref": "1K điển hình ở {p}: trung vị của {n} khu vực trên at home",
+  "rent_src_jasso": "Trung bình du học sinh trong vùng (khảo sát JASSO)",
+  "rent_pref_line": "Tiền nhà 1K điển hình ở {p}: {x} mỗi tháng (trung vị của {n} khu vực trên trang bất động sản at home)."
 },
 "my": {
   "_name": "မြန်မာ",
@@ -1918,7 +1953,7 @@ window.I18N = {
   "certified": "အသိအမှတ်ပြုသည့်ရက်",
   "website": "ဝက်ဘ်ဆိုက်",
   "open_site": "ဆိုက်ကို ဖွင့်ရန်",
-  "total_cost": "စုစုပေါင်း ကုန်ကျစရိတ်",
+  "total_cost": "ကျောင်းစရိတ်",
   "starts": "စတင်ချိန်",
   "dorm": "အဆောင်",
   "class_size": "အတန်းအရွယ်အစား",
@@ -2219,6 +2254,13 @@ window.I18N = {
   "err_bot": "ဘော့စစ်ဆေးမှု မအောင်ပါ။ ထပ်ကြိုးစားပါ။",
   "err_generic": "တစ်ခုခု မှားသွားသည်။ ထပ်ကြိုးစားပါ။",
   "c_s_ph": "ကျောင်းအမည် ရိုက်ထည့်ပါ (ဂျပန် သို့မဟုတ် အင်္ဂလိပ်)",
-  "c_s_fees": "ဤကျောင်း၏ ကိုယ်ပိုင်ကျောင်းလခကို အသုံးပြုနေသည်။"
+  "c_s_fees": "ဤကျောင်း၏ ကိုယ်ပိုင်ကျောင်းလခကို အသုံးပြုနေသည်။",
+  "rent_near": "အနီးရှိ အိမ်လခ",
+  "rent_1k": "1K တစ်လ {x}",
+  "rent_one": "အခန်းတစ်ခန်း {x}",
+  "rent_src_city": "at home ရှိ {w} ပျမ်းမျှ ({d})",
+  "rent_src_pref": "{p} ရှိ ပုံမှန် 1K: at home ရှိ ဒေသ {n} ခု၏ အလယ်ကိန်း",
+  "rent_src_jasso": "ဒေသ၏ ကျောင်းသား ပျမ်းမျှ (JASSO စစ်တမ်း)",
+  "rent_pref_line": "{p} ရှိ ပုံမှန် 1K အိမ်လခ: တစ်လ {x} (အိမ်ခြံမြေဆိုက် at home ရှိ ဒေသ {n} ခု၏ အလယ်ကိန်း)။"
 }
 };

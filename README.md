@@ -12,7 +12,7 @@ A neutral search and comparison site for Japanese language schools in Japan. It 
 - **Trust badges:** whether the school can sponsor a student visa, MOJ designated (or removed from the MOJ list), MEXT certified, and whether the school is ready for the March 2029 certification deadline. See [Student visa sponsorship](#student-visa-sponsorship).
 - **Map:** OpenStreetMap with a bubble per prefecture showing its school count. Zoom in to see a pin for each school with a known address. Schools that only have a prefecture so far are counted in the prefecture bubble and listed below the map.
 - **School results (37 Tokyo schools):** JLPT N1/N2 passes, N1 passes per 100 students, where graduates went (university, vocational school, other) and the Google Maps rating, each with its year and a link to the source page. Schools whose Nisshinkyo page is years old are flagged as old data. Dorm prices show on the card when known.
-- **Total cost calculator:** type a school's name to pick it (the field suggests matches in the current language); school fees (real figures for 37 Tokyo schools, a typical price otherwise), rent by region, living costs, visa extension fees and part-time income. Shows the course total, a monthly breakdown and the amount to have ready at the start. Every figure says where it comes from.
+- **Fees, dorm and rent on every card:** school fees for 2 years and 1.5 years (from the school's Nisshinkyo page, 37 Tokyo schools so far), the school dorm price, and rent nearby: the 1K and studio average on the real-estate site at home (athome.co.jp) for the school's city or ward, with a link. When a school's city isn't known it shows the median 1K of the areas we have in that prefecture, and the JASSO student average where we have none. The data is in `docs/data/athome-rent.tsv`.
 - **Compare:** up to 3 schools side by side.
 - **Goal finder:** above the list, the student picks a goal (Japanese university or grad school, vocational school, or JLPT N1). The list narrows to schools that report that figure and ranks them by it (share of graduates going on, or N1 passes per 100 students), with the rank on each card. Old data and schools with under 10 graduates are left out. Tokyo only for now.
 - **My list:** a heart on each school saves it; My list shows saved schools and the last 30 schools the student looked into (opened the map, costs, contact, compare or a link). Both live only in the browser's localStorage (`jsf.fav`, `jsf.seen`), so there's no login and nothing is sent to the server. Saved schools can be shown alone in the list or sent to Compare.
@@ -58,7 +58,7 @@ Table 3 lists schools that are no longer designated. Two checks support this: th
 docs/                     The website (served as static files)
   index.html              The whole app, with the school list embedded
   i18n.js                 Interface text for all 6 languages
-  costs.js                Cost calculator data (built by tools/build_costs.py)
+  costs.js                Fees, dorm and rent data (built by tools/build_costs.py)
   outcomes.js             JLPT results, graduate destinations and ratings (built by tools/build_outcomes.py)
   contacts.js             School emails and contact pages for the Inquire button
   data/

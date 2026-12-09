@@ -353,7 +353,14 @@ window.I18N = {
   "err_bot": "The bot check didn't pass. Please try again.",
   "err_generic": "Something went wrong. Please try again.",
   "c_s_ph": "Type a school name (Japanese or English)",
-  "c_s_fees": "Using this school's own fees."
+  "c_s_fees": "Using this school's own fees.",
+  "c_live_toggle": "Also add living costs (rent, food, part-time work)",
+  "c_school_total": "School fees for {m}",
+  "c_school_total_note": "Tuition, entrance and other school fees, plus the application fee.",
+  "c_school_first_note": "First year of school fees and the application fee.",
+  "c_dorm_info": "This school's dorm: {x} a month (not included above).",
+  "c_live_off": "Living costs are not included. Tick the box above to add rent, food and part-time work.",
+  "c_src_app": "Application fee ¥20,000: our estimate."
 },
 "ja": {
   "_name": "日本語",
@@ -707,7 +714,14 @@ window.I18N = {
   "err_bot": "ボット確認に失敗しました。もう一度お試しください。",
   "err_generic": "問題が発生しました。もう一度お試しください。",
   "c_s_ph": "学校名を入力（日本語・英語）",
-  "c_s_fees": "この学校の学費を使っています。"
+  "c_s_fees": "この学校の学費を使っています。",
+  "c_live_toggle": "生活費も加える（家賃・食費・アルバイト）",
+  "c_school_total": "{m}の学費",
+  "c_school_total_note": "授業料・入学金・その他の学費と選考料の合計。",
+  "c_school_first_note": "1年目の学費と選考料。",
+  "c_dorm_info": "この学校の寮：月{x}（上の金額には含みません）。",
+  "c_live_off": "生活費は含んでいません。家賃・食費・アルバイトを加えるには、上のチェックを入れてください。",
+  "c_src_app": "選考料20,000円：当サイトの目安。"
 },
 "ne": {
   "_name": "नेपाली",
@@ -1061,7 +1075,14 @@ window.I18N = {
   "err_bot": "बोट जाँच पास भएन। फेरि प्रयास गर्नुहोस्।",
   "err_generic": "केही गडबड भयो। फेरि प्रयास गर्नुहोस्।",
   "c_s_ph": "विद्यालयको नाम टाइप गर्नुहोस् (जापानी वा अङ्ग्रेजी)",
-  "c_s_fees": "यस विद्यालयकै शुल्क प्रयोग गरिँदैछ।"
+  "c_s_fees": "यस विद्यालयकै शुल्क प्रयोग गरिँदैछ।",
+  "c_live_toggle": "बस्ने खर्च पनि जोड्नुहोस् (भाडा, खाना, पार्ट-टाइम काम)",
+  "c_school_total": "{m} को स्कूल शुल्क",
+  "c_school_total_note": "ट्युसन, भर्ना र स्कूलका अन्य शुल्क, साथै आवेदन शुल्क।",
+  "c_school_first_note": "पहिलो वर्षको स्कूल शुल्क र आवेदन शुल्क।",
+  "c_dorm_info": "यो स्कूलको छात्रावास: महिनाको {x} (माथिको रकममा समावेश छैन)।",
+  "c_live_off": "बस्ने खर्च समावेश छैन। भाडा, खाना र पार्ट-टाइम काम जोड्न माथिको बाकसमा टिक लगाउनुहोस्।",
+  "c_src_app": "आवेदन शुल्क ¥20,000: हाम्रो अनुमान।"
 },
 "zh": {
   "_name": "中文（简体）",
@@ -1415,7 +1436,14 @@ window.I18N = {
   "err_bot": "人机验证未通过，请重试。",
   "err_generic": "出现问题，请重试。",
   "c_s_ph": "输入学校名称（日文或英文）",
-  "c_s_fees": "正在使用该校自己的学费。"
+  "c_s_fees": "正在使用该校自己的学费。",
+  "c_live_toggle": "同时计算生活费（房租、伙食、打工）",
+  "c_school_total": "{m}的学费",
+  "c_school_total_note": "学费、入学金等校方费用，加上报名费。",
+  "c_school_first_note": "第一年的学费和报名费。",
+  "c_dorm_info": "本校宿舍：每月{x}（不含在上面的金额中）。",
+  "c_live_off": "不含生活费。勾选上方选项即可加入房租、伙食和打工收入。",
+  "c_src_app": "报名费20,000日元：本站估算。"
 },
 "vi": {
   "_name": "Tiếng Việt",
@@ -1769,7 +1797,14 @@ window.I18N = {
   "err_bot": "Kiểm tra chống bot không thành công. Vui lòng thử lại.",
   "err_generic": "Đã xảy ra lỗi. Vui lòng thử lại.",
   "c_s_ph": "Gõ tên trường (tiếng Nhật hoặc tiếng Anh)",
-  "c_s_fees": "Đang dùng học phí của chính trường này."
+  "c_s_fees": "Đang dùng học phí của chính trường này.",
+  "c_live_toggle": "Tính thêm chi phí sinh hoạt (tiền nhà, ăn uống, làm thêm)",
+  "c_school_total": "Học phí cho {m}",
+  "c_school_total_note": "Học phí, phí nhập học và các khoản phí khác của trường, cộng phí xét tuyển.",
+  "c_school_first_note": "Học phí năm đầu và phí xét tuyển.",
+  "c_dorm_info": "Ký túc xá của trường: {x} mỗi tháng (chưa tính ở trên).",
+  "c_live_off": "Chưa tính chi phí sinh hoạt. Đánh dấu ô ở trên để thêm tiền nhà, ăn uống và thu nhập làm thêm.",
+  "c_src_app": "Phí xét tuyển 20.000 yên: ước tính của chúng tôi."
 },
 "my": {
   "_name": "မြန်မာ",
@@ -2123,6 +2158,13 @@ window.I18N = {
   "err_bot": "ဘော့စစ်ဆေးမှု မအောင်ပါ။ ထပ်ကြိုးစားပါ။",
   "err_generic": "တစ်ခုခု မှားသွားသည်။ ထပ်ကြိုးစားပါ။",
   "c_s_ph": "ကျောင်းအမည် ရိုက်ထည့်ပါ (ဂျပန် သို့မဟုတ် အင်္ဂလိပ်)",
-  "c_s_fees": "ဤကျောင်း၏ ကိုယ်ပိုင်ကျောင်းလခကို အသုံးပြုနေသည်။"
+  "c_s_fees": "ဤကျောင်း၏ ကိုယ်ပိုင်ကျောင်းလခကို အသုံးပြုနေသည်။",
+  "c_live_toggle": "နေထိုင်စရိတ်ပါ ထည့်တွက်ရန် (အိမ်လခ၊ စားစရိတ်၊ အချိန်ပိုင်းအလုပ်)",
+  "c_school_total": "{m} အတွက် ကျောင်းစရိတ်",
+  "c_school_total_note": "ကျူရှင်ခ၊ ဝင်ခွင့်ကြေးနှင့် ကျောင်း၏ အခြားကြေးများ၊ လျှောက်လွှာကြေး ပေါင်း။",
+  "c_school_first_note": "ပထမနှစ် ကျောင်းစရိတ်နှင့် လျှောက်လွှာကြေး။",
+  "c_dorm_info": "ဤကျောင်း၏ အဆောင်: တစ်လ {x} (အထက်ပါ ပမာဏတွင် မပါ)။",
+  "c_live_off": "နေထိုင်စရိတ် မပါဝင်ပါ။ အိမ်လခ၊ စားစရိတ်နှင့် အချိန်ပိုင်းအလုပ် ထည့်ရန် အထက်ပါ အကွက်ကို အမှန်ခြစ်ပါ။",
+  "c_src_app": "လျှောက်လွှာကြေး ¥20,000: ကျွန်ုပ်တို့၏ ခန့်မှန်းချက်။"
 }
 };

@@ -203,6 +203,7 @@ form .hint{font-size:13px;color:var(--mut);margin:0}
   <div class="bar">
     <input id="q" type="search" data-t-placeholder="q_ph" data-t-aria-label="q_aria" placeholder="Search school name or prefecture" aria-label="Search">
     <button class="btn ind" id="fbtn" type="button">Filters</button>
+    <button class="btn" id="qvisa" type="button" aria-pressed="false">Student visa</button>
     <button class="btn" id="q2029" type="button" aria-pressed="false">Certified for 2029</button>
     <button class="btn" type="button" id="mybtn">My list</button>
     <div class="seg vseg" role="group" aria-label="View" data-t-aria-label="view_aria"><button type="button" id="vlist" aria-pressed="true" data-t="list">List</button><button type="button" id="vmap" aria-pressed="false" data-t="map">Map</button></div>
@@ -214,6 +215,7 @@ form .hint{font-size:13px;color:var(--mut);margin:0}
     <div class="fg"><div class="lab" data-t="region">Region</div><div class="chips" id="f-reg"></div></div>
     <div class="fg"><label for="f-pref" data-t="prefecture">Prefecture</label><select class="fsel" id="f-pref"></select></div>
     <div class="fg"><div class="lab" data-t="trust">Trust</div>
+      <label class="tog"><input type="checkbox" id="f-visa"> <span data-t="f_visa">Can sponsor a student visa</span></label>
       <label class="tog"><input type="checkbox" id="f-moj"> <span data-t="f_moj">Government designated (MOJ)</span></label>
       <label class="tog"><input type="checkbox" id="f-mext"> <span data-t="f_mext">Certified for 2029 (MEXT)</span></label>
       <button class="link" type="button" id="explain" data-t="explain_link">What do these badges mean?</button></div>
@@ -255,7 +257,9 @@ const REG={Hokkaido:["北海道"],Tohoku:["青森県","岩手県","宮城県","�
 const RCOL={Hokkaido:'#2f6fb3',Tohoku:'#2e8b57',Kanto:'#4f9a22',Chubu:'#d9601a',Kansai:'#d4361c',Chugoku:'#7a4fb0',Shikoku:'#0f8a99',Kyushu:'#b08f00'};
 const EN={},ORD={},RG={};P.forEach(([j,e])=>{EN[j]=e});Object.entries(REG).forEach(([r,l])=>l.forEach(p=>RG[p]=r));
 Object.values(REG).flat().forEach((p,i)=>ORD[p]=i);
-const S=RAW.map(([id,name,courses,pref,table,ename,mx])=>({id,name,courses,pref,table,ename,mx,city:mx?mx[0]:'',en:EN[pref],reg:RG[pref]}));
+const S=RAW.map(([id,name,courses,pref,table,ename,mx])=>({id,name,courses,pref,table,ename,mx,city:mx?mx[0]:'',en:EN[pref],reg:RG[pref],
+ visa:table===1?'moj':mx&&mx[3]==='留学'?'mext':table===3?'old':'work'}));
+const canVisa=s=>s.visa==='moj'||s.visa==='mext';
 const byId=Object.fromEntries(S.map(s=>[s.id,s]));
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeUrl=u=>/^https?:\/\//i.test(String(u||''))?String(u):'';
@@ -287,7 +291,7 @@ const rentReg=p=>p==='東京都'?'Tokyo':RG[p];
 const IC={ok:'<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>',q:'<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 11.5v.5M6.3 6.4a1.8 1.8 0 1 1 2.4 1.7c-.5.2-.7.6-.7 1.1" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>'};
 const PAGE=40;
 const FIELD={'留学':'fld_visa','就労':'fld_work','生活':'fld_life'};
-const DEF={reg:'all',pref:'all',mext:false,moj:false,fav:false,goal:''};
+const DEF={reg:'all',pref:'all',visa:false,mext:false,moj:false,fav:false,goal:''};
 let F={...DEF},cmp=[],sort='pref',q='',shown=PAGE,inq={};
 try{const sv=JSON.parse(localStorage.getItem('jsf.v2')||'null');if(sv){F={...DEF,...sv.F};cmp=(sv.cmp||[]).filter(i=>byId[i]);sort='pref'}inq=JSON.parse(localStorage.getItem('jsf.inq3')||'{}')||{}}catch(e){}
 const save=()=>{try{localStorage.setItem('jsf.v2',JSON.stringify({F,cmp,sort}))}catch(e){}};
@@ -339,13 +343,13 @@ function applyStatic(){
  document.querySelectorAll('[data-t-placeholder]').forEach(e=>e.placeholder=t(e.dataset.tPlaceholder));
  document.querySelectorAll('[data-t-aria-label]').forEach(e=>e.setAttribute('aria-label',t(e.dataset.tAriaLabel)));
  $('lang').setAttribute('aria-label',t('lang_label'));
- $('lede').textContent=t('lede',{n:fmt(S.length),a:fmt(S.filter(s=>s.table).length),b:fmt(S.filter(s=>s.mx).length)})}
+ $('lede').textContent=t('lede',{n:fmt(S.length),a:fmt(S.filter(s=>s.table===1).length),b:fmt(S.filter(s=>s.mx).length)})+' '+t('lede_visa',{v:fmt(S.filter(canVisa).length)})}
 $('lang').innerHTML=LANGS.map(l=>`<option value="${l}" lang="${l}">${esc(I18N[l]._name)}</option>`).join('');
 $('lang').value=lang;
 
-function badges(s){return (s.table?`<span class="b ok">${IC.ok}${t('b_moj')}</span>`:`<span class="b no">${t('b_nomoj')}</span>`)+(s.mx?`<span class="b ok">${IC.ok}${t('b_mext')}</span><span class="b ok">${IC.ok}${t('b_ready')}</span>`:`<span class="b no">${t('b_nomext')}</span><span class="b mid">${IC.q}${t('b_needs')}</span>`)}
+function badges(s){return (canVisa(s)?`<span class="b ok">${IC.ok}${t('b_visa')}</span>`:`<span class="b no">${t('b_novisa')}</span>`)+(s.table===1?`<span class="b ok">${IC.ok}${t('b_moj')}</span>`:s.table===3?`<span class="b no">${t('b_moj_old')}</span>`:`<span class="b no">${t('b_nomoj')}</span>`)+(s.mx?`<span class="b ok">${IC.ok}${t('b_mext')}</span><span class="b ok">${IC.ok}${t('b_ready')}</span>`:`<span class="b no">${t('b_nomext')}</span>`+(s.table===1?`<span class="b mid">${IC.q}${t('b_needs')}</span>`:''))}
 function textOk(s){if(!q)return true;const h=(s.name+' '+s.ename+' '+s.city+' '+s.courses+' '+s.pref+' '+s.en+' '+s.reg+' '+rName(s.reg)).toLowerCase();return q.toLowerCase().split(/\s+/).every(w=>h.includes(w))}
-function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.mext||s.mx)&&(!F.moj||s.table)&&(!F.fav||fav.includes(s.id))&&(!F.goal||goalVal(F.goal,s.id)!=null)}
+function regOk(s){return (F.reg==='all'||s.reg===F.reg)&&(!F.visa||canVisa(s))&&(!F.mext||s.mx)&&(!F.moj||s.table===1)&&(!F.fav||fav.includes(s.id))&&(!F.goal||goalVal(F.goal,s.id)!=null)}
 let R=[],RP=[];
 const ctype=s=>FIELD[s.mx[3]]?t(FIELD[s.mx[3]]):esc(s.mx[3]);
 const costText=c=>[c.c2?t('cost_2y',{x:yen(c.c2)}):'',c.c15?t('cost_15y',{x:yen(c.c15)}):''].filter(Boolean).join('<br>');
@@ -398,19 +402,20 @@ function renderFilters(){
  const prefs=Object.values(REG).flat().filter(p=>F.reg==='all'||RG[p]===F.reg);
  const c={};S.forEach(s=>c[s.pref]=(c[s.pref]||0)+1);
  $('f-pref').innerHTML=`<option value="all">${t('all_prefs')}</option>`+prefs.map(p=>`<option value="${p}"${F.pref===p?' selected':''}>${cjk()?p:EN[p]+' '+p} (${c[p]||0})</option>`).join('');
- $('f-mext').checked=F.mext;$('f-moj').checked=F.moj}
+ $('f-visa').checked=F.visa;$('f-mext').checked=F.mext;$('f-moj').checked=F.moj}
 function render(keep){
  if(!keep)shown=PAGE;
  RP=S.filter(s=>textOk(s)&&regOk(s));
  R=RP.filter(s=>F.pref==='all'||s.pref===F.pref);
  if(F.goal){R.sort((a,b)=>goalVal(F.goal,b.id)-goalVal(F.goal,a.id));GRANK={};R.forEach((s,i)=>GRANK[s.id]=i+1)}else R.sort(sort==='name'?(a,b)=>coll.compare((a.ename||a.name).toLowerCase(),(b.ename||b.name).toLowerCase()):(a,b)=>ORD[a.pref]-ORD[b.pref]||a.id.localeCompare(b.id));
- const act=[];if(F.goal)act.push(['goal',t('goal_'+F.goal)]);if(F.fav)act.push(['fav',t('saved_only')]);if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
+ const act=[];if(F.goal)act.push(['goal',t('goal_'+F.goal)]);if(F.fav)act.push(['fav',t('saved_only')]);if(F.visa)act.push(['visa',t('f_visa')]);if(F.mext)act.push(['mext',t('f_mext')]);if(F.moj)act.push(['moj',t('b_moj')]);if(F.reg!=='all')act.push(['reg',rName(F.reg)]);if(F.pref!=='all')act.push(['pref',pName(F.pref)]);
  $('summary').innerHTML=`<b>${t('summary',{n:fmt(R.length),total:fmt(S.length)})}</b>${R.length>shown?`<span class="sm">${t('showing',{n:shown})}</span>`:''}`;
  $('active').innerHTML=act.map(([k,l])=>`<button type="button" data-k="${k}" aria-label="${esc(t('remove',{x:l}))}">${esc(l)} ×</button>`).join('');
  $('fbtn').textContent=act.length?t('filters_n',{n:act.length}):t('filters');
  $('fdone').textContent=R.length===1?t('show_1'):t('show_n',{n:fmt(R.length)});
  $('list').innerHTML=R.length?R.slice(0,shown).map(card).join(''):`<div class="empty"><h3>${t('empty_h')}</h3><p>${t('empty_p')}</p><button class="btn pri" type="button" id="reset2">${t('clear_all')}</button></div>`;
  $('more').innerHTML=R.length>shown?`<button class="btn" type="button" id="showmore">${t('show_more',{n:Math.min(PAGE,R.length-shown)})}</button>`:'';
+ const qv=$('qvisa');qv.setAttribute('aria-pressed',F.visa);qv.textContent=t('qvisa',{n:fmt(S.filter(canVisa).length)});
  const qb=$('q2029');qb.setAttribute('aria-pressed',F.mext);qb.textContent=t('q2029',{n:fmt(S.filter(s=>s.mx).length)});
  renderGoals();myCount();renderTray();drawMap();renderStn();save()}
 // ---- map (Leaflet + OpenStreetMap, loaded only when the map is on screen)
@@ -475,7 +480,7 @@ function focusSchool(id){const s=byId[id];if(!s)return;
 function renderStn(){const e=$('stn');const c={};RP.forEach(s=>c[s.pref]=(c[s.pref]||0)+1);
  if(F.pref!=='all'){const n=c[F.pref]||0,m=RP.filter(s=>s.pref===F.pref&&s.mx).length;
   e.innerHTML=`<h3><span class="jp">${F.pref}</span> ${EN[F.pref]}</h3><div class="sm">${esc(t('region_of',{r:rName(RG[F.pref])}))}</div>
-  <p style="margin:8px 0 0">${t(q||F.mext||F.moj?'stn_line_f':'stn_line',{n:`<b>${fmt(n)}</b>`,m:fmt(m)})}</p>
+  <p style="margin:8px 0 0">${t(q||F.visa||F.mext||F.moj?'stn_line_f':'stn_line',{n:`<b>${fmt(n)}</b>`,m:fmt(m)})}</p>
    <p class="sm" style="margin:6px 0 0">${CO.prent[F.pref]?t('rent_pref_line',{p:esc(pName(F.pref)),x:yen(CO.prent[F.pref][0]),n:CO.prent[F.pref][1]}):t('rent_avg',{r:F.pref==='東京都'?pName(F.pref):rName(RG[F.pref]),x:yen(CO.rent[rentReg(F.pref)])})}</p>
    <div class="bar" style="gap:4px 14px"><button class="link ph" type="button" id="seelist">${t('see_list')}</button><button class="link" type="button" id="clearpref">${t('show_all_prefs')}</button></div>`}
  else{const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,5);const mx=top.length?top[0][1]:1;
@@ -494,9 +499,10 @@ function compare(){const L=cmp.map(i=>byId[i]);
  ${row(t('r_region'),s=>esc(rName(s.reg)))}
  ${row(t('r_courses'),s=>s.courses?esc(s.courses):'—')}
  ${row(t('r_city'),s=>s.city?esc(s.city):'—')}
- ${row(t('r_moj'),s=>s.table?t('designated_t',{n:s.table}):t('not_listed'))}
+ ${row(t('r_visa'),s=>t('visa_'+{moj:'yes_moj',mext:'yes_mext',old:'no_old',work:'no_work'}[s.visa]))}
+ ${row(t('r_moj'),s=>s.table===1?t('designated_t',{n:1}):s.table===3?t('removed_t'):t('not_listed'))}
  ${row(t('r_mext'),s=>s.mx?t('yes_d',{d:esc(s.mx[2])}):t('not_yet'))}
- ${row(t('r_2029'),s=>s.mx?t('ready'):t('needs_cert'))}
+ ${row(t('r_2029'),s=>s.mx?t('ready'):s.table===1?t('needs_cert'):'—')}
  ${row(t('capacity'),s=>s.mx?t('students',{n:fmt(s.mx[1])}):'—')}
  ${row(t('course_type'),s=>s.mx?ctype(s):'—')}
  ${row(t('website'),s=>s.mx&&s.mx[4]?`<a href="${esc(safeUrl(s.mx[4]))}" target="_blank" rel="noopener">${t('open_site')}</a>`:'—')}
@@ -637,16 +643,19 @@ const fOpen=o=>document.body.classList.toggle('fopen',o);
 $('fbtn').onclick=()=>fOpen(true);$('fclose').onclick=$('fdone').onclick=$('fback').onclick=()=>fOpen(false);
 $('f-reg').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;F.reg=b.dataset.v;if(F.pref!=='all'&&F.reg!=='all'&&RG[F.pref]!==F.reg)F.pref='all';renderFilters();render()});
 $('f-pref').onchange=e=>{F.pref=e.target.value;render()};
-$('f-mext').onchange=e=>{F.mext=e.target.checked;render()};$('f-moj').onchange=e=>{F.moj=e.target.checked;render()};
+$('f-visa').onchange=e=>{F.visa=e.target.checked;render()};$('f-mext').onchange=e=>{F.mext=e.target.checked;render()};$('f-moj').onchange=e=>{F.moj=e.target.checked;render()};
 const reset=()=>{F={...DEF};q='';$('q').value='';renderFilters();render()};
 $('freset').onclick=reset;
 $('active').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;F[b.dataset.k]=DEF[b.dataset.k];renderFilters();render()});
 $('explain').onclick=()=>openM(`<div class="mh"><h2>${t('ex_h')}</h2>${closeBtn()}</div>
- <dl class="explain"><dt>${t('ex_moj_t')}</dt><dd>${t('ex_moj')}</dd>
+ <dl class="explain"><dt>${t('ex_visa_t')}</dt><dd>${t('ex_visa')}</dd>
+ <dt>${t('ex_moj_t')}</dt><dd>${t('ex_moj')}</dd>
  <dt>${t('ex_mext_t')}</dt><dd>${t('ex_mext')}</dd>
  <dt>${t('ex_2029_t')}</dt><dd>${t('ex_2029')}</dd>
+ <dt>${t('ex_old_t')}</dt><dd>${t('ex_old')}</dd>
  <dt>${t('ex_new_t')}</dt><dd>${t('ex_new')}</dd>
  <dt>${t('ex_res_t')}</dt><dd>${t('ex_res')}</dd></dl>`);
+$('qvisa').onclick=()=>{F.visa=!F.visa;renderFilters();render()};
 $('q2029').onclick=()=>{F.mext=!F.mext;renderFilters();render()};
 document.addEventListener('click',e=>{const tg=e.target;
  if(tg.id==='reset2')return reset();
